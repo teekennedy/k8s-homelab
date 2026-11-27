@@ -60,3 +60,30 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+A wizard step file as JSON: optional YAML front matter between --- lines
+(title, category, requires, require_interaction), then the markdown.
+Takes a dict with "path" and "content".
+*/}}
+{{- define "wizarr.wizardStep" -}}
+{{- $meta := dict }}
+{{- $body := .content }}
+{{- if hasPrefix "---\n" .content }}
+{{- $rest := trimPrefix "---\n" .content }}
+{{- if not (contains "\n---\n" $rest) }}
+{{- fail (printf "%s: the front matter has no closing ---" .path) }}
+{{- end }}
+{{- $parts := splitn "\n---\n" 2 $rest }}
+{{- $meta = fromYaml $parts._0 }}
+{{- if hasKey $meta "Error" }}
+{{- fail (printf "%s: the front matter is not valid YAML: %s" .path $meta.Error) }}
+{{- end }}
+{{- $unknown := without (keys $meta) "title" "category" "requires" "require_interaction" }}
+{{- if $unknown }}
+{{- fail (printf "%s: unknown front matter keys %s" .path ($unknown | sortAlpha | join ", ")) }}
+{{- end }}
+{{- $body = $parts._1 }}
+{{- end }}
+{{- dict "file" .path "title" (index $meta "title") "category" (index $meta "category") "requires" (index $meta "requires") "require_interaction" (index $meta "require_interaction") "markdown" $body | toJson }}
+{{- end }}

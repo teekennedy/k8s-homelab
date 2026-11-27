@@ -1,6 +1,7 @@
 ---
 # With DISABLE_BUILTIN_AUTH, Wizarr's /login makes any caller an admin, so
-# oauth2-proxy must be the only way in.
+# oauth2-proxy must be the only way in, besides the configure job, which signs
+# in that way on purpose.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -19,6 +20,10 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: oauth2-proxy
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "wizarr.fullname" . }}-configure
               app.kubernetes.io/instance: {{ .Release.Name }}
       ports:
         - port: http

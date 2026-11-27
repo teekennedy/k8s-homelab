@@ -59,6 +59,63 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
+# --- Declarative configuration ------------------------------------------------
+# A PostSync Job (files/wizarr-configure) that runs setup and applies these
+# settings, plus the wizard steps and bundles under files/wizard/. See README.md.
+configure:
+  # Python must match files/wizarr-configure/.python-version.
+  image:
+    repository: ghcr.io/astral-sh/uv
+    tag: python3.15-alpine@sha256:6de501ac125aa750217800807c65e68debd84eb14e421661b8972b119ec144bf
+  admin:
+    # Created by /setup on an empty volume. Renaming it later changes the
+    # Secret, not the account. 3 to 15 characters.
+    username: wizarr-admin
+    # username, and a password filled in by secret-generator.
+    secretName: wizarr-admin
+  # Prefix of the job's own API key name.
+  apiKeyName: wizarr-configure
+  # Owned by the job, not templated: holds that key as api-key.
+  apiKeySecretName: wizarr-configure-api-key
+  general:
+    displayName: msng.to
+    # Where the join page's posters come from: "" (the first server),
+    # "invite" (the server the invite is for) or a media server name below.
+    joinPagePosters: Jellyfin
+    protectWizardAccess: true
+    # delete or disable
+    expiryAction: delete
+  # "Track playback activity" under Settings → Activity.
+  activityTracking: false
+  # Matched by name. Servers not listed here are left alone.
+  mediaServers:
+    - name: Jellyfin
+      type: jellyfin
+      url: http://jellyfin-main.jellyfin.svc.cluster.local:8096
+      externalUrl: https://jellyfin.msng.to
+      allowDownloads: false
+      allowLiveTv: false
+      hideUsersFromLogin: true
+      # The job looks up (or creates) Jellyfin's API key named appName, using
+      # an existing admin key. Wizarr holds an admin key either way, since it
+      # creates Jellyfin users.
+      jellyfinApiKey:
+        appName: Wizarr
+        bootstrapSecret:
+          namespace: jellyfin
+          name: jellyfin-backup-api-key
+          key: JELLYFIN_API_KEY
+    - name: RomM
+      type: romm
+      url: http://romm.romm.svc.cluster.local:8080
+      externalUrl: https://romm.msng.to
+      allowDownloads: false
+      allowLiveTv: false
+      hideUsersFromLogin: true
+      # Created by hand: the username and password of a RomM admin. See
+      # README.md.
+      credentialsSecret: wizarr-romm-credentials
+
 # --- SSO front door -----------------------------------------------------------
 oauth2ProxyInstance:
   # Must equal the Authelia client_id and the auth-system

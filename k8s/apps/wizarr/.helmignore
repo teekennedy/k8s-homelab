@@ -21,3 +21,7 @@
 .idea/
 *.tmproj
 .vscode/
+# Python dev artefacts from the projects under files/.
+files/*/.venv
+files/*/.pytest_cache
+__pycache__
