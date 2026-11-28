@@ -53,6 +53,7 @@ HOP_BY_HOP = {
 # Credentials for *this* origin. An agent server is code the agent controls, so
 # nothing that authenticates anywhere else may reach it.
 CREDENTIALS = {"cookie", "authorization"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PROXY_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 
@@ -93,6 +94,11 @@ async def proxy_http(sandbox_id: str, path: str, request: Request):
         sandboxes, sandbox_id, request.headers, request.query_params, user_header
     ):
         raise HTTPException(401, "not authenticated")
+    # Not a 404, which the automation service takes for a conversation that
+    # has yet to open, and waits for. Any other error makes it start a run.
+    # Reads still pass: it fetches the agent's answer as the run completes.
+    if sandbox_id in sandboxes.ending and request.method not in SAFE_METHODS:
+        raise HTTPException(409, "the sandbox's run is ending")
     sandboxes.touch(sandbox_id)
 
     return await forward(

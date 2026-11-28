@@ -11,7 +11,7 @@ secret derived from its own automation key, after two cuts:
   again as more instances join it, and the same alert firing again soon after
   it resolved are all taken as the incident that run looked at.
 
-A name counts as triaged once a run that could have seen it completes
+A name counts as triaged once a run that was told about it completes
 (`triaged`). Until then it is only held for as long as a run can take, so
 duplicates are dropped while one is going, and a run that was skipped or
 failed does not mute the alert for the whole cooldown.
@@ -65,6 +65,13 @@ def _name(alert: dict[str, Any]) -> str:
     return (alert.get("labels") or {}).get("alertname") or "unnamed"
 
 
+def _heading(name: str) -> str:
+    """How `render` starts an alert's line, and so how `triaged` finds it.
+    JSON encoding leaves it as it is, as it must: a run's first message holds
+    the rendered text inside the event's JSON."""
+    return f"- {name} {{"
+
+
 def render(alerts: list[dict[str, Any]]) -> str:
     """The alerts as text: the whole of what a running conversation is told
     about a follow-up event."""
@@ -75,7 +82,7 @@ def render(alerts: list[dict[str, Any]]) -> str:
         rest = ", ".join(
             f"{k}={v}" for k, v in sorted(labels.items()) if k != "alertname"
         )
-        lines.append(f"- {_name(alert)} {{{rest}}} since {alert.get('startsAt')}")
+        lines.append(f"{_heading(_name(alert))}{rest}}} since {alert.get('startsAt')}")
         text = (
             annotations.get("summary")
             or annotations.get("description")
@@ -139,16 +146,19 @@ class AlertIntake:
             )
         return fresh, stamp
 
-    def triaged(self) -> None:
-        """A run on this source completed: every name forwarded while it could
-        still see them starts its cooldown now."""
+    def triaged(self, received: str) -> None:
+        """A run on this source completed, having been sent the messages in
+        `received`: every name in them starts its cooldown now. Not every name
+        waiting: one forwarded to a run that failed never reached this one."""
         stamp = now()
-        self.db.run(
-            "UPDATE alert_cooldowns SET triaged_at = ?"
-            " WHERE triaged_at IS NULL AND forwarded_at > ?",
-            stamp,
-            self._ago(stamp, PENDING_SECONDS),
-        )
+        with self.db.tx() as c:
+            waiting = c.execute(
+                "SELECT alertname FROM alert_cooldowns WHERE triaged_at IS NULL"
+            ).fetchall()
+            c.executemany(
+                "UPDATE alert_cooldowns SET triaged_at = ? WHERE alertname = ?",
+                [(stamp, n) for (n,) in waiting if _heading(n) in received],
+            )
 
     def _release(self, names: set[str], stamp: str) -> None:
         with self.db.tx() as c:

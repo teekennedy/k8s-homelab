@@ -681,7 +681,7 @@ An alert storm becomes one run, through three layers:
    ignore list: add an alert to `alertname !~ "…"` in
    `k8s/platform/monitoring-system/values.yaml`.
 2. **The app server** drops (not delays) an alert name that a completed run
-   has triaged within `alerts.cooldownMinutes`: the same group from another
+   was told about within `alerts.cooldownMinutes`: the same group from another
    Alertmanager replica, a group re-notified as more instances join it, or
    the same alert firing again soon after it resolved. Until a run completes,
    a forwarded name is held only for as long as a run can take (30 minutes),
@@ -698,6 +698,14 @@ An alert storm becomes one run, through three layers:
    still answered. An event that arrives after the run has ended starts the
    next run, which continues the same conversation in a sandbox of its own;
    its Discord report quotes only that run.
+
+The app server makes sure a run's sandbox goes with the run. The service
+forces `keep_alive` on for `continue_conversation`, so it never deletes the
+sandbox itself, and it sends events there for as long as the sandbox answers,
+even with no run left to report what the agent says. While it relays a run's
+completion, the app server refuses new messages to the sandbox, so the service
+starts a run for them instead. It then deletes the sandbox, and the collector
+retries if that fails.
 
 Reports go to the alerts channel through the webhook Alertmanager uses,
 posted as "OpenHands" with its own picture (`notify.discord`). That Secret,

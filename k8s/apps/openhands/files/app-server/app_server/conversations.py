@@ -77,6 +77,13 @@ def _title_from(request: dict[str, Any]) -> str | None:
     return None
 
 
+def _message_text(event: dict[str, Any]) -> str:
+    content = (event.get("llm_message") or {}).get("content") or []
+    return "\n".join(
+        c.get("text", "") for c in content if c.get("type") == "text"
+    ).strip()
+
+
 class ConversationService:
     def __init__(
         self,
@@ -292,14 +299,12 @@ class ConversationService:
         message, from the copy of the history kept here. Only since its latest
         start: a continued conversation holds earlier runs' answers too."""
         conv_id = conversation_id(conv_id)
-        row = self.row(conv_id)
-        started_at = json.loads(row["meta"]).get("started_at") if row else None
         rows = self.db.all(
             "SELECT body FROM events WHERE conversation_id = ?"
             " AND kind IN ('ActionEvent', 'MessageEvent') AND timestamp >= ?"
             " ORDER BY timestamp DESC, id DESC LIMIT 200",
             conv_id,
-            _naive_utc(started_at) if started_at else "",
+            self._since_start(conv_id),
         )
         for row in rows:
             event = json.loads(row["body"])
@@ -310,13 +315,29 @@ class ConversationService:
                 if event.get("tool_name") == "finish" and message:
                     return str(message).strip()
                 continue
-            content = (event.get("llm_message") or {}).get("content") or []
-            text = "\n".join(
-                c.get("text", "") for c in content if c.get("type") == "text"
-            ).strip()
+            text = _message_text(event)
             if text:
                 return text
         return None
+
+    def received(self, conv_id: str) -> str:
+        """Every message sent to the agent since the conversation's latest
+        start, as text."""
+        conv_id = conversation_id(conv_id)
+        rows = self.db.all(
+            "SELECT body FROM events WHERE conversation_id = ?"
+            " AND kind = 'MessageEvent' AND timestamp >= ? ORDER BY timestamp, id",
+            conv_id,
+            self._since_start(conv_id),
+        )
+        events = [json.loads(r["body"]) for r in rows]
+        return "\n".join(_message_text(e) for e in events if e.get("source") == "user")
+
+    def _since_start(self, conv_id: str) -> str:
+        """The event timestamp the conversation's latest start is at."""
+        row = self.row(conv_id)
+        started_at = json.loads(row["meta"]).get("started_at") if row else None
+        return _naive_utc(started_at) if started_at else ""
 
     async def _start_on_sandbox(
         self,

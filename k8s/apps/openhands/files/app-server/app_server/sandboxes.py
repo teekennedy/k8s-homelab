@@ -107,6 +107,11 @@ class SandboxManager:
         self.webhook_url = webhook_url
         self.port = agent_server_port
         self.limits = limits
+        # Service sandboxes whose run is reporting its completion. The proxy
+        # sends them no more turns: nothing would report the answer.
+        self.ending: set[str] = set()
+        # Those whose run is over, until they are deleted.
+        self.ended: set[str] = set()
         self.sandboxes = Resource("agents.x-k8s.io", "v1beta1", "sandboxes", namespace)
         self.secrets = Resource("", "v1", "secrets", namespace)
         self.pods = Resource("", "v1", "pods", namespace)
@@ -274,6 +279,8 @@ class SandboxManager:
             return False
         await self.kube.delete(self.sandboxes, sandbox_id)
         self._mark_deleted(sandbox_id)
+        self.ending.discard(sandbox_id)
+        self.ended.discard(sandbox_id)
         log.info("deleted sandbox %s", sandbox_id)
         return True
 
@@ -381,11 +388,17 @@ class SandboxManager:
                 orphan = sandbox_id not in claimed | busy and older(
                     row["created_at"], limits.service_orphan
                 )
-                if orphan or older(row["created_at"], limits.service_max):
+                # Normally deleted as its run ends; this is the retry.
+                ended = sandbox_id in self.ended
+                if ended or orphan or older(row["created_at"], limits.service_max):
                     log.warning(
                         "collect: deleting service sandbox %s (%s)",
                         sandbox_id,
-                        "no conversation" if orphan else "too old",
+                        (
+                            "run ended"
+                            if ended
+                            else "no conversation" if orphan else "too old"
+                        ),
                     )
                     await self.delete(sandbox_id)
             elif row["suspended_at"]:

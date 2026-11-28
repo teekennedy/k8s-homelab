@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app_server import alerts
+from app_server.kube import KubeError
 from app_server.main import build_alerts
 from tests.test_automations import FakeAutomationService, _define, service_client
 from tests.test_conversations import CONV_ID, FakeAgentServer
@@ -156,7 +157,7 @@ def test_the_cooldown_starts_when_a_run_completes(intake, service, state, monkey
         assert forward() == 1
     # Once a run completes, the name cools down for the whole cooldown, and
     # outlives the hold.
-    state.alerts.triaged()
+    state.alerts.triaged(alerts.render([_alert("KubePodNotReady")]))
     monkeypatch.setattr(alerts, "PENDING_SECONDS", 0)
     assert forward() == 0
 
@@ -355,11 +356,156 @@ def test_a_completed_alert_run_starts_the_cooldown(
     _define(state, triage=TRIAGE)
     sandbox = api.post("/api/v1/sandboxes", headers=user).json()
     calls = []
-    state.alerts.triaged = lambda: calls.append(1)
-    _complete(hooks, sandbox, status="FAILED", error="x")
+    state.alerts.triaged = calls.append
+    state.conversations.received = lambda conv_id: f"sent to {conv_id}"
+    _complete(hooks, sandbox, status="FAILED", error="x", conversation_id=CONV_ID)
     assert calls == []
-    _complete(hooks, sandbox, status="COMPLETED")
-    assert calls == [1]
+    _complete(hooks, sandbox, status="COMPLETED", conversation_id=CONV_ID)
+    assert calls == [f"sent to {CONV_ID}"]
+
+
+def test_only_alerts_the_run_was_told_about_are_triaged(
+    api, hooks, intake, state, service, discord_posts, user
+):
+    """One alert started a run that failed before it had a conversation; the
+    run that completes was started by another, and told of a third."""
+    _define(state, triage=TRIAGE)
+    names = ("NodeMachineCheckError", "LonghornVolumeStatusWarning", "KubePodNotReady")
+    for name in names:
+        body = _notification(_alert(name, node="borg-0"))
+        assert intake.post("/alertmanager", json=body, headers=TOKEN).json() == {
+            "forwarded": 1
+        }
+    _, first, turn = _events(service)
+
+    def message(id_: str, seconds: int, text: str) -> dict:
+        return {
+            "id": id_,
+            "timestamp": _ts(seconds),
+            "kind": "MessageEvent",
+            "source": "user",
+            "llm_message": {"content": [{"type": "text", "text": text}]},
+        }
+
+    prompt = state.automations.prompt(TRIAGE, first, None)
+    events = [
+        # From an earlier run of the same conversation.
+        message("e0", -3600, alerts.render([_alert("NodeMachineCheckError")])),
+        message("e1", 1, prompt),
+        message("e2", 2, turn["summary"]),
+        _finish("Done.", "e3", _ts(3)),
+    ]
+
+    def agent(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/events/search"):
+            return httpx.Response(200, json={"items": events, "next_page_id": None})
+        return FakeAgentServer()(request)
+
+    state.conversations.http = httpx.AsyncClient(transport=httpx.MockTransport(agent))
+    sandbox = api.post("/api/v1/sandboxes", headers=user).json()
+    hooks.post(
+        f"/sandboxes/{sandbox['id']}/automation/conversations",
+        json={"automation": "triage", "event": first},
+        headers={"X-Session-API-Key": sandbox["session_api_key"]},
+    )
+    _complete(hooks, sandbox, status="COMPLETED", conversation_id=CONV_ID)
+    triaged = {
+        r["alertname"]
+        for r in state.db.all(
+            "SELECT alertname FROM alert_cooldowns WHERE triaged_at IS NOT NULL"
+        )
+    }
+    assert triaged == {"LonghornVolumeStatusWarning", "KubePodNotReady"}
+
+
+def _turn(api, sandbox: dict) -> int:
+    return api.post(
+        f"/runtime/{sandbox['id']}/api/conversations/{CONV_ID}/events",
+        json={"role": "user"},
+        headers={"X-Session-API-Key": sandbox["session_api_key"]},
+    ).status_code
+
+
+@pytest.mark.parametrize("status", [200, 409])
+def test_a_runs_sandbox_takes_no_turns_once_it_ends_and_is_deleted(
+    api, hooks, state, kube, service_auth, status
+):
+    _define(state, triage=TRIAGE)
+    sandbox = api.post("/api/v1/sandboxes", headers=service_auth).json()
+    during = []
+
+    def agent(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, stream=httpx.ByteStream(b"{}"))
+
+    def complete(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "discord.example":
+            return httpx.Response(204)
+        read = api.get(
+            f"/runtime/{sandbox['id']}/api/conversations/{CONV_ID}",
+            headers={"X-Session-API-Key": sandbox["session_api_key"]},
+        )
+        during.append((_turn(api, sandbox), read.status_code))
+        # The run script still needs its sandbox: it is waiting for an answer.
+        assert kube.sandbox(sandbox["id"])
+        return httpx.Response(status, json={})
+
+    api.app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(agent))
+    hooks.app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(complete))
+
+    assert _turn(api, sandbox) == 200
+    assert _complete(hooks, sandbox, status="FAILED").status_code == status
+    assert during == [(409, 200)]
+    assert kube.sandbox(sandbox["id"]) is None
+    assert _turn(api, sandbox) == 404
+    assert not state.sandboxes.ending and not state.sandboxes.ended
+
+
+def test_a_sandbox_outlives_a_completion_the_service_did_not_take(
+    api, hooks, state, kube, service_auth
+):
+    _define(state, triage=TRIAGE)
+    sandbox = api.post("/api/v1/sandboxes", headers=service_auth).json()
+    api.app.state.http = httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, stream=httpx.ByteStream(b"{}"))
+        )
+    )
+    hooks.app.state.http = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda r: httpx.Response(503))
+    )
+    assert _complete(hooks, sandbox, status="FAILED").status_code == 503
+    assert kube.sandbox(sandbox["id"])
+    assert _turn(api, sandbox) == 200
+
+
+def test_a_users_sandbox_is_never_deleted_by_a_completion(
+    api, hooks, state, kube, discord_posts, user
+):
+    _define(state, triage=TRIAGE)
+    sandbox = api.post("/api/v1/sandboxes", headers=user).json()
+    assert _complete(hooks, sandbox, status="FAILED").status_code == 200
+    assert kube.sandbox(sandbox["id"])
+
+
+@pytest.mark.anyio
+async def test_the_collector_retries_deleting_an_ended_runs_sandbox(
+    api, hooks, state, kube, discord_posts, service_auth, monkeypatch
+):
+    _define(state, triage=TRIAGE)
+    sandbox = api.post("/api/v1/sandboxes", headers=service_auth).json()
+
+    async def refuse(res, name):
+        raise KubeError(500, "injected")
+
+    with monkeypatch.context() as m:
+        m.setattr(kube, "delete", refuse)
+        assert _complete(hooks, sandbox, status="FAILED").status_code == 200
+    # Still reported, and still closed to new turns.
+    assert len(discord_posts) == 1
+    assert _turn(api, sandbox) == 409
+
+    await state.sandboxes.collect(set(), {sandbox["id"]})
+    assert kube.sandbox(sandbox["id"]) is None
 
 
 def test_a_model_for_a_non_acp_profile_is_ignored_with_a_warning(

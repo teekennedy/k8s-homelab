@@ -35,18 +35,18 @@ from .settings_store import SettingsStore
 
 log = logging.getLogger("app_server")
 
-# Browsers authenticate the runtime WebSocket with ?session_api_key=, and both
-# uvicorn and httpx log request URLs.
-_SECRET_PARAM = re.compile(r"(session_api_key=)[^&\s\"']+")
+# URLs that carry a credential. Both uvicorn and httpx log request URLs, and
+# httpx puts them in its errors:
+# - browsers authenticate the runtime WebSocket with ?session_api_key=
+# - a Discord webhook's token is the last part of its path
+_SECRET_IN_URL = re.compile(r"(session_api_key=|/webhooks/\d+/)[^&\s\"']+")
 
 
-class RedactSecrets(logging.Filter):
-    def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
-        redacted = _SECRET_PARAM.sub(r"\1<redacted>", message)
-        if redacted != message:
-            record.msg, record.args = redacted, None
-        return True
+class RedactingFormatter(logging.Formatter):
+    """Redacts the finished text, so tracebacks are covered too."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        return _SECRET_IN_URL.sub(r"\1<redacted>", super().format(record))
 
 
 class State:
@@ -207,13 +207,14 @@ async def serve() -> None:
 
 
 def main() -> None:
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
     # On the handler, so it covers every logger that propagates to root.
-    for handler in logging.getLogger().handlers:
-        handler.addFilter(RedactSecrets())
+    handler = logging.StreamHandler()
+    handler.setFormatter(
+        RedactingFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+    )
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(), handlers=[handler]
+    )
     asyncio.run(serve())
 
 

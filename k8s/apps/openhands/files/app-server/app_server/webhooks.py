@@ -103,10 +103,29 @@ async def automation_complete(
 ) -> Response:
     """Relay a run's completion callback (`automation/router.py`,
     complete_run): the automation service's own URL for it is the public one,
-    behind a login a sandbox does not have. The service deletes the sandbox
-    on receiving it, so the transcript is completed first."""
+    behind a login a sandbox does not have.
+
+    The sandbox is deleted once the run is over, so the transcript is completed
+    first. Not left to the service: it keeps the sandbox of a
+    `continue_conversation` run, and would send later events to it as turns
+    that no run is left to report."""
     _authenticate(request, sandbox_id)
     state = request.app.state
+    sandboxes: SandboxManager = state.sandboxes
+    if sandboxes.row(sandbox_id)["owner_kind"] == "service":
+        sandboxes.ending.add(sandbox_id)
+    try:
+        return await _complete(state, sandbox_id, run_id, body)
+    finally:
+        # Still running as far as the service knows, which may yet check the
+        # run's command in the sandbox.
+        if sandbox_id not in sandboxes.ended:
+            sandboxes.ending.discard(sandbox_id)
+
+
+async def _complete(
+    state: Any, sandbox_id: str, run_id: uuid.UUID, body: dict[str, Any]
+) -> Response:
     # Ours, not the service's: its schema rejects unknown fields. Carried by
     # the run script rather than recorded when the run asked for its
     # conversation, so a run that never got that far still reports.
@@ -122,19 +141,40 @@ async def automation_complete(
         headers={"X-Session-API-Key": state.settings.automation_api_key},
         timeout=60,
     )
+    # 409: the service had already ended the run, such as by its timeout.
+    if sandbox_id in state.sandboxes.ending and (
+        resp.is_success or resp.status_code == 409
+    ):
+        state.sandboxes.ended.add(sandbox_id)
     definition = state.automations.definition(name) or {}
     if (
         definition.get("trigger", {}).get("source") == alerts.SOURCE
         and body.get("status") == "COMPLETED"
+        and body.get("conversation_id")
     ):
-        state.alerts.triaged()
+        state.alerts.triaged(state.conversations.received(body["conversation_id"]))
     return Response(
         resp.content,
         status_code=resp.status_code,
         media_type=resp.headers.get("content-type"),
-        # After the response: the run script is waiting on it, not on Discord.
-        background=BackgroundTask(_report, state, name, definition, body),
+        # After the response: the run script, in the sandbox, is waiting on it.
+        background=BackgroundTask(_finish, state, sandbox_id, name, definition, body),
     )
+
+
+async def _finish(
+    state: Any,
+    sandbox_id: str,
+    name: str | None,
+    definition: dict[str, Any],
+    body: dict[str, Any],
+) -> None:
+    if sandbox_id in state.sandboxes.ended:
+        try:
+            await state.sandboxes.delete(sandbox_id)
+        except Exception:
+            log.exception("could not delete %s; the collector will", sandbox_id)
+    await _report(state, name, definition, body)
 
 
 async def _report(
