@@ -320,6 +320,32 @@ If `cscli bouncers list` shows "Invalid" or the `traefik` bouncer isn't listed:
 - Check the Traefik logs for errors resolving the `urn:k8s:secret:` reference.
   Traefik drops a middleware whose Secret it can't read.
 
+### Pods stuck after a node reboot
+
+The chart can't register an agent or AppSec pod a second time. After a reboot,
+a pod that keeps its name shows `0/1 Unknown`, and its init container logs
+`403 Forbidden ... user already exist`
+([helm-charts#252](https://github.com/crowdsecurity/helm-charts/issues/252)).
+
+`templates/reuse-lapi-credentials.yaml` works around this with a
+MutatingAdmissionPolicy that makes a pod reuse its saved credentials if LAPI
+still accepts them. It only applies to pods created after the policy. To
+replace older pods, or recover stuck ones:
+
+```bash
+kubectl -n crowdsec rollout restart daemonset/crowdsec-agent deployment/crowdsec-appsec
+```
+
+Check that a pod has the workaround (prints `1`):
+
+```bash
+kubectl -n crowdsec get pods -l type=agent \
+  -o jsonpath='{.items[0].spec.initContainers[0].command[2]}' | grep -c 'cscli lapi status'
+```
+
+A chart upgrade that changes the registration command turns the workaround off
+without an error, so check again after upgrading.
+
 ### Agent Not Detecting Attacks
 
 Check agent logs:
