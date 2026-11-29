@@ -7,7 +7,6 @@
     "forgejo-admins",
     "freshrss-admins",
     "jellyfin-admins",
-    "longhorn-admins",
-    "wizarr-admins"
+    "longhorn-admins"
   ]
 }
