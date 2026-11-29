@@ -44,6 +44,13 @@ spec:
       kind: ConfigMap
       name: lldap-bootstrap-user-configs
       namespace: auth-system
+    # Owned by the invite provisioner. Overwriting it would make the next
+    # bootstrap delete every invited user.
+    - jsonPointers:
+        - /data
+      kind: ConfigMap
+      name: lldap-bootstrap-invited-users
+      namespace: auth-system
     # The OIDC client secret sync job restarts Authelia when a client secret is
     # rotated, since Authelia only resolves its secret files at startup. Without
     # this, the next sync would strip the annotation back off and cause a second,

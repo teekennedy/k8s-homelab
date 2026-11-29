@@ -1,0 +1,261 @@
+{{- /*
+Creates LLDAP users from signed invites, for the public service in
+k8s/apps/invites. It holds the LLDAP admin password, so never give it a route.
+See k8s/apps/invites/README.md.
+*/}}
+{{- $cfg := .Values.inviteProvisioner }}
+{{- $name := "invite-provisioner" }}
+{{- $usersConfigMap := "lldap-bootstrap-invited-users" }}
+{{- $selector := dict "app.kubernetes.io/name" $name "app.kubernetes.io/instance" .Release.Name }}
+{{- $config := dict
+  "origin" $cfg.origin
+  "signers" $cfg.signers
+  "groups" $cfg.groups
+  "reservedNames" $cfg.reservedNames
+  "reservedNamesFile" "/reserved/names"
+  "lldapUrl" (printf "http://lldap.%s.svc.cluster.local:17170" .Release.Namespace)
+  "namespace" .Release.Namespace
+  "configMap" $usersConfigMap
+  "jobPrefix" "lldap-bootstrap" }}
+---
+# Users created by invites, and the ledger of used and revoked invites. The
+# provisioner owns the data. ArgoCD only creates it, and ignores changes to it
+# (see application.yaml).
+#
+# Losing or emptying users.json makes the next bootstrap delete every invited
+# user. Losing ledger.json lets unexpired invites be used again.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $usersConfigMap }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    helm.sh/resource-policy: keep
+data:
+  users.json: ""
+  ledger.json: "{}"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+data:
+  config.json: |-
+    {{- $config | toPrettyJson | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+automountServiceAccountToken: false
+---
+# Never add `create` on Jobs: a Job can mount any Secret in this namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ $usersConfigMap | quote }}]
+    verbs: ["get", "update"]
+  # To wait for bootstrap Jobs to finish.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: {{ $name }}
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- toYaml $selector | nindent 4 }}
+---
+# In: the invite service only. Out: DNS, LLDAP and the Kubernetes API. Egress is
+# matched after DNAT, so these are pods, nodes and container ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $selector | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $cfg.client.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ $cfg.client.name }}
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/controller: lldap
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - port: 17170
+          protocol: TCP
+    # The API server is host-networked, so only an ipBlock can match it.
+    - to:
+        - ipBlock:
+            cidr: {{ $cfg.nodeCidr }}
+      ports:
+        - port: 6443
+          protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- toYaml $selector | nindent 4 }}
+spec:
+  # One at a time: redemptions are serialized in memory.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- toYaml $selector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $selector | nindent 8 }}
+      annotations:
+        # The config is only read at startup.
+        checksum/config: {{ $config | toJson | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      # Longer than the server's 75 seconds for finishing requests.
+      terminationGracePeriodSeconds: 80
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: provisioner
+          image: "{{ $cfg.image.repository }}:{{ $cfg.image.tag }}"
+          imagePullPolicy: {{ $cfg.image.pullPolicy }}
+          args:
+            - provision
+            - /config/config.json
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            # Only these two keys. The Secret also holds LLDAP's JWT secret and
+            # key seed.
+            - name: LLDAP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: lldap-admin-user
+                  key: lldap-ldap-user
+            - name: LLDAP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lldap-admin-user
+                  key: lldap-ldap-user-pass
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $cfg.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: reserved
+              mountPath: /reserved
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}
+        # More reserved names, kept out of git. See the README.
+        - name: reserved
+          configMap:
+            name: {{ $name }}-reserved-names
+            optional: true

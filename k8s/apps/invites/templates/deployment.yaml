@@ -1,0 +1,83 @@
+{{- $provisioner := .Values.provisioner }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "invites.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "invites.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # SQLite on an RWO volume, and sessions are kept in memory.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "invites.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "invites.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "invites.fullname" . }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Longer than the server's 75 seconds for finishing requests.
+      terminationGracePeriodSeconds: 80
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: invites
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: ORIGIN
+              value: {{ printf "https://%s" .Values.route.host | quote }}
+            - name: PASSWORD_URL
+              value: {{ .Values.passwordUrl | quote }}
+            - name: PROVISIONER_URL
+              value: {{ printf "http://%s.%s.svc.cluster.local:%v" $provisioner.name $provisioner.namespace $provisioner.port | quote }}
+            - name: DATABASE
+              value: /data/invites.db
+            - name: OIDC_ISSUER
+              value: {{ .Values.oidc.issuer | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ .Values.oidc.clientId | quote }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: invites-oidc-authelia
+                  key: client-secret
+            - name: ADMIN_GROUPS
+              value: {{ join "," .Values.oidc.adminGroups | quote }}
+          # Neither probe depends on Authelia or the provisioner.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "invites.fullname" . }}-data

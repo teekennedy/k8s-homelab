@@ -1,0 +1,78 @@
+# The public invite service. The provisioner it calls, which creates the users,
+# is in k8s/platform/auth-system (inviteProvisioner). See README.md.
+
+image:
+  # Built from files/server and released as invites-<version>.
+  repository: ghcr.io/teekennedy/k8s-homelab
+  tag: invites-0.1.0@sha256:d38d4fdf4b8d2631e59a00ea9f7a82bcb2e46ef3ccb4bb890b25b2e1f8b5c876
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  port: 8080
+
+route:
+  # Also the WebAuthn RP ID, which security keys are registered to. Must match
+  # inviteProvisioner.origin and the Authelia client's redirect URI.
+  host: invites.msng.to
+  # Selects the public entrypoint. Consumed by external-dns, not by the router.
+  entrypoint: wspublic
+  gateway:
+    name: traefik-gateway
+    namespace: kube-system
+    sectionName: websecurepublic
+
+# Where new users set their password.
+passwordUrl: https://authelia.msng.to/reset-password/step1
+
+oidc:
+  issuer: https://authelia.msng.to
+  # Must equal the Authelia client_id and the auth-system
+  # oidcClientSecrets.clients key.
+  clientId: invites
+  # Must match the groups in the client's authorization policy.
+  adminGroups:
+    - invite-admins
+    - full-admin
+
+provisioner:
+  namespace: auth-system
+  # The Service name, and its pods' app.kubernetes.io/name label.
+  name: invite-provisioner
+  port: 8080
+
+traefikNamespace: kube-system
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  fsGroup: 65534
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+persistence:
+  # SQLite: invites, including the links of unused ones.
+  data:
+    size: 1Gi
+    storageClass: longhorn
+    labels:
+      recurring-job.longhorn.io/source: "enabled"
+      recurring-job-group.longhorn.io/backup: "enabled"

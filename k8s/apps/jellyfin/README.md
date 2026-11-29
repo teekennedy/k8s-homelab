@@ -182,7 +182,10 @@ a user logs in with first creates their Jellyfin account; with linking off, the
 exists". It is safe here because both methods take the username from the same
 LLDAP `uid` — but it does mean an LLDAP uid matching one of the remaining local
 account names (`breakglass-admin`, `Homepage`, `jellyseerr`) would link to it,
-so avoid creating those uids in LLDAP.
+so avoid creating those uids in LLDAP. Invitees choose their own usernames, so
+every local account must also be reserved in `inviteProvisioner.reservedNames`
+in `k8s/platform/auth-system/values.yaml`. Names containing `admin` already
+are. Reserve new local accounts **before** creating them here.
 
 ### Moving an existing user onto LDAP
 

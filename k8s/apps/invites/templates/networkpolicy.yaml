@@ -1,0 +1,64 @@
+---
+# In: Traefik only. Rate limits trust the client address that it adds to
+# X-Forwarded-For. Out: DNS, Authelia and the provisioner, and nothing else.
+# Egress is matched after DNAT, so these are pods and container ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "invites.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "invites.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "invites.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.traefikNamespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: http
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # authelia.msng.to, which is on the public gateway. The internal entrypoint
+    # also serves LLDAP, so never allow websecure here.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.traefikNamespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: wspublic
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.provisioner.namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ .Values.provisioner.name }}
+      ports:
+        - port: http
+          protocol: TCP

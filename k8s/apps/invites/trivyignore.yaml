@@ -1,0 +1,4 @@
+misconfigurations:
+  # PASSWORD_URL is the public address of Authelia's password reset page.
+  - id: HL-0006 # sensitive env literal
+    paths: [Deployment/invites/invites.yaml]

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: invites
+description: Signed invites that create LLDAP users. See README.md.
+type: application
+# Bump on any change to the chart templates/values.
+version: 0.1.0

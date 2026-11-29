@@ -91,9 +91,20 @@ spec:
               - key: bootstrap.sh
                 path: bootstrap.sh
 
+        # Neither source is optional. Cleanup deletes every user it can't find
+        # here, so if one is missing, the pod must not start.
         - name: user-configs
-          configMap:
-            name: lldap-bootstrap-user-configs
+          projected:
+            sources:
+              - configMap:
+                  name: lldap-bootstrap-user-configs
+              # Users created by invites (invite-provisioner.yaml). Later files
+              # win, and this one comes first, so it can't override the others.
+              - configMap:
+                  name: lldap-bootstrap-invited-users
+                  items:
+                    - key: users.json
+                      path: 00-invited-users.json
 
         - name: group-configs
           configMap:

@@ -35,6 +35,9 @@
   "name": "grafana-admins"
 }
 {
+  "name": "invite-admins"
+}
+{
   "name": "jellyfin-users"
 }
 {

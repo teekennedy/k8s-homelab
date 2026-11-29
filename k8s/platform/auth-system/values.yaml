@@ -27,6 +27,113 @@ valkeyInstance:
             app.kubernetes.io/name: authelia
             app.kubernetes.io/instance: auth-system
 
+# Creates LLDAP users from signed invites (templates/invite-provisioner.yaml).
+# See k8s/apps/invites/README.md.
+inviteProvisioner:
+  image:
+    # Built from k8s/apps/invites/files/server. Keep it in step with the image
+    # in k8s/apps/invites/values.yaml: they share an API.
+    repository: ghcr.io/teekennedy/k8s-homelab
+    tag: invites-0.1.0@sha256:d38d4fdf4b8d2631e59a00ea9f7a82bcb2e46ef3ccb4bb890b25b2e1f8b5c876
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  # The only pods that can connect.
+  client:
+    namespace: invites
+    # Their app.kubernetes.io/name label.
+    name: invites
+  # The node VLAN, for the host-networked API server.
+  nodeCidr: 10.69.80.0/25
+  # Where invites are signed. Its hostname is the WebAuthn RP ID, so changing
+  # it invalidates every invite and registered key.
+  origin: https://invites.msng.to
+  # Public keys of the security keys that can sign invites. To add one, register
+  # it at https://invites.msng.to/admin/keys. Removing one invalidates its
+  # unused invites. Without any, no invites can be created.
+  signers: []
+  # The only groups that invites can grant. Before adding one, check which
+  # usernames its app accepts and how it links accounts (see the README). The
+  # provisioner refuses to start with an lldap_* or admin group.
+  groups:
+    - name: jellyfin-users
+    # New Seerr users have to sign in with Jellyfin.
+    - name: seerr-users
+      requires:
+        - jellyfin-users
+    - name: romm-users
+    - name: freshrss-users
+  # Usernames that invitees can't have, as well as any containing "admin".
+  # Jellyfin and Forgejo link SSO logins to local accounts by username, so add
+  # every app's local and service accounts. This repo is public: names of people
+  # go in the invite-provisioner-reserved-names ConfigMap instead.
+  reservedNames:
+    # LLDAP (files/lldap-bootstrap/user-configs)
+    - authelia_bind_user
+    - jellyfin_bind_user
+    - test-nobody
+    - test-user
+    - tkennedy
+    # Jellyfin
+    - homepage
+    - jellyseerr
+    # RomM: a local admin, and its built-in guest
+    - missingtoken
+    - kiosk
+    # Argo CD
+    - readonly
+    # Forgejo users and organizations (k8s/platform/forgejo)
+    - argocd
+    - grafana
+    - nixos-selfupdate
+    - openhands
+    - ops
+    - release-bot
+    - renovate
+    - woodpecker
+    - woodpecker-resources
+    # Forgejo's built-in reserved names that would otherwise be allowed
+    - actor
+    - api
+    - assets
+    - attachments
+    - avatar
+    - avatars
+    - captcha
+    - explore
+    - forgejo-actions
+    - ghost
+    - gitea-actions
+    - issues
+    - login
+    - metrics
+    - milestones
+    - notifications
+    - org
+    - pulls
+    - repo
+    - repo-avatars
+    - report_abuse
+    - ssh_info
+    - user
+    # Names that look official
+    - authelia
+    - forgejo
+    - freshrss
+    - jellyfin
+    - lldap
+    - postmaster
+    - romm
+    - root
+    - security
+    - seerr
+    - support
+    - system
+
 oidcJwks:
   # Images used by templates/authelia-oidc-jwks.yaml. Deliberately in
   # values.yaml (not the template) so that renovate can pick them up.
@@ -77,6 +184,7 @@ oidcClientSecrets:
     grafana: monitoring-system/grafana-oidc-authelia
     forgejo: forgejo/forgejo-oidc-authelia
     homepage: homepage/homepage-oauth2-proxy-secrets
+    invites: invites/invites-oidc-authelia
     oauth2-proxy-internal: syncthing/syncthing-oauth2-proxy-secrets
     copyparty: copyparty/copyparty-oauth2-proxy-secrets
     freshrss: freshrss/freshrss-oidc-authelia
@@ -184,6 +292,16 @@ authelia:
             - msng.to
             - '*.msng.to'
           policy: one_factor
+    # For resets and changes made here. Nothing else checks the passwords that
+    # Jellyfin and Seerr also use: LLDAP has no minimum for LDAP changes, only
+    # in its own web UI and CLI. Lengths are in bytes. There are no
+    # composition rules, so passphrases work and are easier to type on a TV.
+    # The invite service's done page repeats these limits.
+    password_policy:
+      standard:
+        enabled: true
+        min_length: 12
+        max_length: 128
     # Modified from example authelia lldap config at https://github.com/lldap/lldap/blob/main/example_configs/authelia_config.yml
     authentication_backend:
       # Password reset through authelia works normally.
@@ -423,6 +541,15 @@ authelia:
                 subject: "group:full-admin"
               - policy: one_factor
                 subject: "group:wake-word-reviewers"
+          # The invite service's admin pages (k8s/apps/invites). It checks these
+          # groups too, and creating an invite also takes a security key.
+          invites:
+            default_policy: deny
+            rules:
+              - policy: two_factor
+                subject: "group:invite-admins"
+              - policy: two_factor
+                subject: "group:full-admin"
           # Hermes Agent's dashboard (k8s/apps/hermes-agent). It edits the
           # agent's config and credentials and opens a shell, and Hermes has
           # no allowlist of its own: this policy is the access control.
@@ -505,6 +632,27 @@ authelia:
               - code
             redirect_uris:
               - https://wake-word.msng.to/oauth2/callback
+          # The invite service's admin pages, which are their own OIDC client. It
+          # reads groups from userinfo. Invitees don't sign in here.
+          - client_id: invites
+            client_name: Invites
+            consent_mode: implicit
+            client_secret:
+              path: /secrets/authelia-oidc-client-secrets/invites
+            token_endpoint_auth_method: client_secret_basic
+            authorization_policy: invites
+            require_pkce: true
+            pkce_challenge_method: S256
+            scopes:
+              - openid
+              - profile
+              - groups
+            grant_types:
+              - authorization_code
+            response_types:
+              - code
+            redirect_uris:
+              - https://invites.msng.to/admin/callback
           # Hermes Agent's dashboard, which is its own OIDC client: no
           # oauth2-proxy in front. It always sends PKCE (S256), and
           # authenticates with HTTP Basic whenever the provider offers it.
@@ -866,6 +1014,8 @@ authelia:
             path: jellyfin
           - key: homepage
             path: homepage
+          - key: invites
+            path: invites
           - key: longhorn
             path: longhorn
           - key: openhands

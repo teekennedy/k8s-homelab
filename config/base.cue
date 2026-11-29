@@ -55,6 +55,7 @@ _productionApps: {
 			"gauntlet":          true
 			"hermes-agent":      true
 			"homepage":          true
+			"invites":           true
 			"jellyfin":          true
 			"joplin":            true
 			"openhands":         true

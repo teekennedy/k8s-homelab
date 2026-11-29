@@ -157,10 +157,13 @@ forgejo:
       oauth2_client:
         ENABLE_AUTO_REGISTRATION: true
         USERNAME: preferred_username
-        # LDAP's email is authoritative and Authelia is the only IdP, so
-        # silently linking by email on first OIDC login is safe here and
-        # preserves the forgejo-resources-provisioned tkennedy account (and its
-        # user ID, which Woodpecker keys repo ownership on).
+        # Keeps the forgejo-resources-provisioned tkennedy account (and its user
+        # ID, which Woodpecker keys repo ownership on) when it signs in with
+        # OIDC. This links by username first, then email, so anyone who can
+        # sign in with a bot's or admin's username takes over that account.
+        # Invitees choose their own usernames: add every user and organization
+        # here to inviteProvisioner.reservedNames in auth-system. Review this
+        # setting before letting invites grant forgejo-users.
         ACCOUNT_LINKING: auto
       openid:
         ENABLE_OPENID_SIGNIN: false
