@@ -132,8 +132,19 @@ missing, the Job can't start, so it deletes nobody. **If it's empty, bootstrap
 deletes every invited user.** Their Authelia registrations and app accounts
 aren't deleted, but their passwords are lost.
 
-Nothing in this chart backs up this ConfigMap, and it contains personal details,
-so keep exports out of git. Export it regularly, and before any cluster work:
+The ConfigMap is in etcd. k3s takes an etcd snapshot every 12 hours on each
+server, and restic backs those up to S3 every night with the rest of
+`/persistent` (see `docs/backups.md`). Keep two limits in mind:
+
+- Anything that changed after the snapshot is lost. If backups are running
+  normally, the newest one in S3 is up to about 28 hours old.
+- Restoring a snapshot rolls back the **whole cluster**. To get only this
+  ConfigMap, you'd need to load the snapshot into a separate, temporary etcd or
+  k3s. We haven't tested that.
+
+A direct export is current and much easier to restore. Make one before rebuilding
+the cluster or editing this ConfigMap. It contains personal details, so keep it
+out of git:
 
 ```sh
 kubectl -n auth-system get configmap lldap-bootstrap-invited-users -o json \
@@ -141,8 +152,9 @@ kubectl -n auth-system get configmap lldap-bootstrap-invited-users -o json \
   > invited-users-backup.json
 ```
 
-**When rebuilding the cluster, restore it before the first `auth-system` sync.**
-That sync creates it empty if it doesn't exist, then runs bootstrap:
+**If you rebuild the cluster without restoring etcd, restore this ConfigMap
+before the first `auth-system` sync.** That sync creates it empty if it doesn't
+exist, then runs bootstrap:
 
 ```sh
 kubectl create namespace auth-system
@@ -151,9 +163,13 @@ kubectl create -f invited-users-backup.json
 
 `create` won't overwrite an existing ConfigMap. If there already is one, don't
 run bootstrap or let `auth-system` sync until you've compared the two and
-restored the missing data. Restoring an old ledger can make invites used or
-revoked since then work again, until they expire. To prevent that, remove the
-old keys from `signers`.
+restored the missing data. Restoring an old ledger, including from an etcd
+snapshot, can make invites used or revoked since then work again, until they
+expire. To prevent that, remove the old keys from `signers`.
+
+Restoring an old `users.json` drops anyone invited since then. If LLDAP still has
+their accounts, the next bootstrap deletes them. After an etcd restore, add the
+missing users back before bootstrap runs.
 
 The invite database is on the `invites-data` volume, which Longhorn backs up.
 Losing it stops its links working, but doesn't affect accounts.

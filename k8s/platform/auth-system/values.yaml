@@ -79,7 +79,6 @@ inviteProvisioner:
     - test-user
     - tkennedy
     # Jellyfin
-    - homepage
     - jellyseerr
     # RomM: a local admin, and its built-in guest
     - missingtoken
@@ -89,6 +88,7 @@ inviteProvisioner:
     # Forgejo users and organizations (k8s/platform/forgejo)
     - argocd
     - grafana
+    - homepage
     - nixos-selfupdate
     - openhands
     - ops

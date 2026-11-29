@@ -173,19 +173,18 @@ never become one by editing a group in LLDAP.
 
 `breakglass-admin` is the local account that stays behind: it is the way back in
 if LLDAP is unavailable, so it must never be moved onto the LDAP provider.
-`Homepage` and `jellyseerr` are service accounts and stay local for the same
-reason.
+`jellyseerr` is a service account and stays local for the same reason.
 
 **SSO plugin:** `AllowExistingAccountLink` must be **enabled**. Whichever method
 a user logs in with first creates their Jellyfin account; with linking off, the
 *other* method is then refused with "a pre-existing unlinked Jellyfin account
 exists". It is safe here because both methods take the username from the same
 LLDAP `uid` — but it does mean an LLDAP uid matching one of the remaining local
-account names (`breakglass-admin`, `Homepage`, `jellyseerr`) would link to it,
-so avoid creating those uids in LLDAP. Invitees choose their own usernames, so
-every local account must also be reserved in `inviteProvisioner.reservedNames`
-in `k8s/platform/auth-system/values.yaml`. Names containing `admin` already
-are. Reserve new local accounts **before** creating them here.
+account names (`breakglass-admin`, `jellyseerr`) would link to it, so avoid
+creating those uids in LLDAP. Invitees choose their own usernames, so every
+local account must also be reserved in `inviteProvisioner.reservedNames` in
+`k8s/platform/auth-system/values.yaml`. Names containing `admin` already are.
+Reserve new local accounts **before** creating them here.
 
 ### Moving an existing user onto LDAP
 

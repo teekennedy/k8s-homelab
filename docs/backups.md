@@ -26,6 +26,7 @@ that chart's README.
 Thanks to nix-impermanence, I have a minimal set of files that are necessary for backup, all stored under the /persistent subvolume of the host's root filesystem.
 
 These files are backed up daily (02:00-04:00) to S3 via restic (job: `persistent-daily`, repo: `restic/hosts`).
+On the k3s servers, this includes the etcd snapshots in `/var/lib/rancher/k3s/server/db/snapshots`, which k3s takes every 12 hours. They hold every Kubernetes resource.
 Restic uses the default cache dir at `/var/cache/restic-backups-<job>` and `/var/cache` is persisted on `/cache`.
 
 ### Kubernetes persistent volumes
