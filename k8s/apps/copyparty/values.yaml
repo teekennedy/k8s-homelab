@@ -16,7 +16,7 @@ image:
   # reasons (scripts/docker/base/build-no265.sh). See README.md.
   repository: copyparty/iv
   pullPolicy: IfNotPresent
-  tag: "1.20.26@sha256:31222fcca63b3bbc59197b0e93f892cb63f0d97a46a1a797307220d2229a56d9"
+  tag: "1.20.27@sha256:0a952bb074dcc0f14c5c78b52dfb8bd70c138e2a10e2b4f930cee62b88efa9ae"
 
 nameOverride: ""
 fullnameOverride: ""
