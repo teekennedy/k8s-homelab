@@ -55,6 +55,17 @@
       }
     ]
   },
+  "invites": {
+    "directory": "k8s/apps/invites/files/server",
+    "config": "cliff.toml",
+    "artifacts": [
+      {
+        "prefix": "invites",
+        "title": "Invites",
+        "description": "Signed invites that create LLDAP users."
+      }
+    ]
+  },
   "openhands-sandbox": {
     "directory": "k8s/apps/openhands/files/sandbox",
     "config": "cliff.toml",

@@ -1,0 +1,215 @@
+:root {
+  color-scheme: light dark;
+  --ground: #e7edf1;
+  --surface: #f8fafb;
+  --recess: #cbd7df;
+  --line: #738899;
+  --ink: #16324c;
+  --soft: #48627a;
+  --action: #1d5c94;
+  --on-action: #fff;
+  --error: #a12d46;
+  --brass: #d6a23e;
+  --brass-dark: #74510f;
+  --rounded: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, Nunito, "Arial Rounded MT Bold",
+    system-ui, sans-serif;
+  --text: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Noto Sans", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #10263b;
+    --surface: #183650;
+    --recess: #091a2a;
+    --line: #7f98ad;
+    --ink: #e6eef4;
+    --soft: #aec2d2;
+    --action: #8cc4f2;
+    --on-action: #0d2438;
+    --error: #ff9fb0;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1.0625rem/1.5 var(--text);
+}
+
+.site, main {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+}
+
+.site, nav, .heading, .buttons, .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+
+.site, .heading { justify-content: space-between; }
+.buttons, .actions { gap: 0.5rem; }
+.wordmark { font: 700 1.25rem var(--rounded); }
+main { padding-bottom: 4rem; }
+
+h1, h2 {
+  margin: 0 0 1rem;
+  font-family: var(--rounded);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 { font-size: clamp(1.9rem, 1.4rem + 2.2vw, 2.9rem); }
+h2 { margin-top: 2.5rem; font-size: 1.4rem; }
+dialog h2 { margin-top: 0; }
+h1:focus, h2:focus { outline: none; }
+p, ol, ul { max-width: 62ch; margin: 0 0 1rem; }
+li { margin-bottom: 0.6rem; }
+a { color: var(--action); }
+.narrow { max-width: 38rem; }
+
+:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+
+button, .button {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.25rem;
+  border: 2px solid var(--action);
+  border-radius: 999px;
+  background: var(--action);
+  color: var(--on-action);
+  font: 600 1rem/1.4 var(--rounded);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.6; cursor: progress; }
+button.quiet, .button.quiet { background: none; color: var(--action); }
+button.danger { border-color: var(--error); background: var(--error); }
+button.quiet.danger { background: none; color: var(--error); }
+
+button.link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--action);
+  font: inherit;
+  text-decoration: underline;
+}
+
+.field { margin-bottom: 1.4rem; }
+.field label, legend { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+
+input:not([type="checkbox"]), select {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+input[aria-invalid="true"] { border-color: var(--error); }
+/* The error says what to do, so the hint would only repeat it. */
+input[aria-invalid="true"] ~ .hint { display: none; }
+fieldset { margin: 0 0 1.4rem; padding: 0; border: 0; }
+.check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+.check input { flex: none; width: 1.3rem; height: 1.3rem; accent-color: var(--action); }
+.hint { margin: 0.35rem 0 0; color: var(--soft); font-size: 0.95rem; font-weight: 400; }
+.error { margin: 0.35rem 0 0; color: var(--error); font-weight: 600; }
+.error:empty, .hint:empty, #sign-status:empty { display: none; }
+#page-error, #form-error, #label-error, dialog .error { margin-bottom: 1rem; }
+
+/* The invite page: the slot is empty until the account's token drops in. */
+.invite {
+  display: grid;
+  grid-template-columns: minmax(12rem, 19rem) minmax(0, 34rem);
+  align-items: start;
+  gap: clamp(2rem, 7vw, 6rem);
+  padding-top: clamp(1rem, 6vh, 4rem);
+}
+
+.slot svg { display: block; width: 100%; overflow: visible; }
+.recess { fill: var(--recess); }
+.recess-edge { fill: none; stroke: var(--line); stroke-width: 2; }
+.outline { fill: none; stroke: var(--line); stroke-width: 2.5; stroke-dasharray: 5 9; stroke-linecap: round; }
+.token { visibility: hidden; }
+.brass { fill: var(--brass); }
+.rim { fill: none; stroke: var(--brass-dark); stroke-width: 3; }
+.initial { fill: var(--brass-dark); font: 700 84px var(--rounded); }
+.filled .token { visibility: visible; animation: drop 650ms cubic-bezier(0.3, 1.25, 0.5, 1); }
+
+@keyframes drop {
+  from { transform: translateY(-120px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filled .token { animation: none; }
+}
+
+table { width: 100%; margin-top: 1rem; border-collapse: collapse; }
+th, td { padding: 0.8rem 1rem 0.8rem 0; border-top: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+thead th { border: 0; color: var(--soft); font-weight: 400; }
+.status { font-weight: 600; }
+.status.Expired, .status.Used { color: var(--soft); }
+.actions { justify-content: flex-end; padding-right: 0; }
+thead th:last-child { padding-right: 0; text-align: right; }
+.actions button, .actions .button { padding-inline: 0.9rem; }
+
+dialog {
+  width: min(32rem, calc(100% - 2rem));
+  padding: 1.75rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+dialog::backdrop { background: rgb(9 26 42 / 65%); }
+dt { color: var(--soft); }
+dd { margin: 0 0 1rem; font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
+
+pre {
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--recess);
+  font-size: 0.9rem;
+}
+
+code { overflow-wrap: anywhere; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 48rem) {
+  .invite { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding-top: 0; }
+  .slot { width: 7.5rem; }
+
+  table, tbody, tr, th, td { display: block; }
+  thead { display: none; }
+  tr { padding: 1rem 0; border-top: 1px solid var(--line); }
+  th, td { padding: 0.15rem 0; border: 0; }
+  tbody th { font-size: 1.15rem; }
+  td[data-label]::before { content: attr(data-label) ": "; color: var(--soft); }
+  td.actions { display: flex; justify-content: flex-start; padding-top: 0.75rem; }
+}

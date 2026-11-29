@@ -1,0 +1,52 @@
+{{define "content"}}
+<div class="heading">
+  <h1>Invites</h1>
+  <a class="button" href="/admin/new">New invite</a>
+</div>
+<p class="error" id="page-error" role="alert"></p>
+<p class="visually-hidden" id="page-status" role="status"></p>
+{{if .Data}}
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Invite</th><th scope="col">Status</th><th scope="col">Groups</th>
+      <th scope="col">Expires</th><th scope="col">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Data}}
+    <tr>
+      <th scope="row">{{.Label}}</th>
+      <td data-label="Status"><span class="status {{.Status}}">{{.Status}}</span>{{with .Username}} by {{.}}{{end}}</td>
+      <td data-label="Groups">{{range $i, $g := .Payload.Groups}}{{if $i}}, {{end}}{{$g}}{{end}}</td>
+      <td data-label="Expires">
+        <time datetime="{{.Expires.Format "2006-01-02T15:04:05Z07:00"}}">{{.Expires.Format "Jan 2, 2006 15:04 UTC"}}</time>
+      </td>
+      <td class="actions">
+        {{if eq .Status "Ready"}}
+        <button type="button" class="quiet" data-copy="{{.Link}}" aria-label="Copy link for {{.Label}}">Copy link</button>
+        {{end}}
+        {{if ne .Status "Used"}}
+        <a class="button quiet" href="/admin/invites/{{.Key}}" aria-label="Edit {{.Label}}">Edit</a>
+        {{end}}
+        <button type="button" class="quiet danger" data-delete="{{.Key}}" data-label="{{.Label}}"
+          data-used="{{.Username}}" aria-label="Delete {{.Label}}">Delete</button>
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p>There are no invites yet. Create one to get a link you can share.</p>
+{{end}}
+
+<dialog id="delete-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete this invite?</h2>
+  <p id="delete-text"></p>
+  <p class="error" id="delete-error" role="alert"></p>
+  <div class="buttons">
+    <button type="button" class="danger" id="delete-confirm">Delete invite</button>
+    <button type="button" class="quiet" data-close>Keep invite</button>
+  </div>
+</dialog>
+{{end}}

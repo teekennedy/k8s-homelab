@@ -6,6 +6,7 @@ when:
       - refs/tags/forgejo-resources-*
       - refs/tags/hermes-relay-*
       - refs/tags/hermes-sandbox-*
+      - refs/tags/invites-*
       - refs/tags/openhands-sandbox-*
       - refs/tags/wake-word-trainer-*
 

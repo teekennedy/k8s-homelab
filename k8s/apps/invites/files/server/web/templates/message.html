@@ -1,0 +1,7 @@
+{{define "content"}}
+<div class="narrow">
+  <h1>{{.Title}}</h1>
+  <p>{{.Data.Text}}</p>
+  {{if .Data.Link}}<p><a class="button" href="{{.Data.Link}}">{{.Data.LinkText}}</a></p>{{end}}
+</div>
+{{end}}

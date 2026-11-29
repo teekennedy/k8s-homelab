@@ -92,8 +92,9 @@ func (r *Go) UnmarshalJSON(bs []byte) error {
 
 // GoModulesOpts contains options for Go.Modules
 type GoModulesOpts struct {
-	// The scripts, releases.json and devenv-ci.json are here because Dagger
-	// modules go:embed them; without them those modules do not build.
+	// The scripts, releases.json, devenv-ci.json and the invite service's web
+	// files are here because modules go:embed them; without them those modules
+	// do not build.
 	Source *Directory
 }
 

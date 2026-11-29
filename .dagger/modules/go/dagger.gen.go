@@ -323,7 +323,7 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 							dag.TypeDef().WithObject("GoModules")).
 							WithDescription("Modules returns every Go module in the repo, keyed by path. Vendored\nmodules are skipped.").
 							WithSourceMap(dag.SourceMap("go.go", 47, 1)).
-							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The scripts, releases.json and devenv-ci.json are here because Dagger\nmodules go:embed them; without them those modules do not build.", SourceMap: dag.SourceMap("go.go", 53, 2), DefaultPath: "/", Ignore: []string{"*", "!**/*.go", "!**/go.mod", "!**/go.sum", "!.dagger/**/scripts/*.sh", "!.dagger/modules/release/releases.json", "!.dagger/modules/nix/devenv-ci.json", "!.golangci.yaml"}})).
+							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The scripts, releases.json, devenv-ci.json and the invite service's web\nfiles are here because modules go:embed them; without them those modules\ndo not build.", SourceMap: dag.SourceMap("go.go", 54, 2), DefaultPath: "/", Ignore: []string{"*", "!**/*.go", "!**/go.mod", "!**/go.sum", "!.dagger/**/scripts/*.sh", "!.dagger/modules/release/releases.json", "!.dagger/modules/nix/devenv-ci.json", "!k8s/apps/invites/files/server/web/static/*", "!k8s/apps/invites/files/server/web/templates/*", "!.golangci.yaml"}})).
 					WithConstructor(
 						dag.Function("New",
 							dag.TypeDef().WithObject("Go")).
@@ -331,37 +331,37 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 							WithSourceMap(dag.SourceMap("go.go", 37, 1)).
 							WithArg("container", dag.TypeDef().WithObject("Container"), dagger.FunctionWithArgOpts{Description: "The container to run in. dagger.toml wires in the nix module's\nci-toolchain.", SourceMap: dag.SourceMap("go.go", 40, 2)}))).
 			WithObject(
-				dag.TypeDef().WithObject("GoModules", dagger.TypeDefWithObjectOpts{Description: "GoModules are the repo's Go modules.", SourceMap: dag.SourceMap("go.go", 72, 6)}).
+				dag.TypeDef().WithObject("GoModules", dagger.TypeDefWithObjectOpts{Description: "GoModules are the repo's Go modules.", SourceMap: dag.SourceMap("go.go", 73, 6)}).
 					WithCollection().
 					WithFunction(
 						dag.Function("Module",
 							dag.TypeDef().WithObject("GoModule")).
 							WithDescription("Module returns the Go module at path, carrying only its own files and its\nlocal replace targets, so that it caches independently of the others.").
-							WithSourceMap(dag.SourceMap("go.go", 85, 1)).
-							WithArg("path", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.FunctionWithArgOpts{SourceMap: dag.SourceMap("go.go", 85, 50)})).
+							WithSourceMap(dag.SourceMap("go.go", 86, 1)).
+							WithArg("path", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.FunctionWithArgOpts{SourceMap: dag.SourceMap("go.go", 86, 50)})).
 					WithCollectionGet("Module").
-					WithField("Paths", dag.TypeDef().WithListOf(dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)), dagger.TypeDefWithFieldOpts{Description: "Paths are the modules' directories relative to the repo root.", SourceMap: dag.SourceMap("go.go", 75, 2)}).
+					WithField("Paths", dag.TypeDef().WithListOf(dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)), dagger.TypeDefWithFieldOpts{Description: "Paths are the modules' directories relative to the repo root.", SourceMap: dag.SourceMap("go.go", 76, 2)}).
 					WithCollectionKeys("Paths")).
 			WithObject(
-				dag.TypeDef().WithObject("GoModule", dagger.TypeDefWithObjectOpts{Description: "GoModule is one Go module.", SourceMap: dag.SourceMap("go.go", 114, 6)}).
+				dag.TypeDef().WithObject("GoModule", dagger.TypeDefWithObjectOpts{Description: "GoModule is one Go module.", SourceMap: dag.SourceMap("go.go", 115, 6)}).
 					WithFunction(
 						dag.Function("Fix",
 							dag.TypeDef().WithObject("Changeset")).
 							WithDescription("Tidies go.mod and applies golangci-lint's fixes.\n\nIt runs `go mod tidy`, then `golangci-lint run --fix`, and fails if issues\nremain that --fix cannot resolve (e.g. cyclop, gosec).").
-							WithSourceMap(dag.SourceMap("go.go", 214, 1)).
+							WithSourceMap(dag.SourceMap("go.go", 215, 1)).
 							WithGenerator()).
 					WithFunction(
 						dag.Function("IntegrationTest",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
 							WithDescription("IntegrationTest runs the module's tests, including those that need a real\nengine: the ones dagger/lib/enginetest gates, such as daggerfake's\nconformance tests and TestLintBehaviour, which runs golangci-lint for real.\n\nIt is not a check. Run it after a Dagger upgrade, or after teaching\ndaggerfake a new API call:\n\n\tdagger api call go modules module --path=.dagger/lib integration-test\n\nThe repo's .golangci.yaml is mounted at the repo root, where\nTestLintBehaviour reads it.").
-							WithSourceMap(dag.SourceMap("go.go", 243, 1))).
+							WithSourceMap(dag.SourceMap("go.go", 244, 1))).
 					WithFunction(
 						dag.Function("Test",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
 							WithDescription("Runs the module's Go tests.\n\nTests that need a real engine skip here; IntegrationTest runs them.").
-							WithSourceMap(dag.SourceMap("go.go", 199, 1)).
+							WithSourceMap(dag.SourceMap("go.go", 200, 1)).
 							WithCheck()).
-					WithField("Path", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.TypeDefWithFieldOpts{Description: "Path is the module's directory relative to the repo root (e.g. \".dagger/lib\").", SourceMap: dag.SourceMap("go.go", 116, 2)})), nil
+					WithField("Path", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.TypeDefWithFieldOpts{Description: "Path is the module's directory relative to the repo root (e.g. \".dagger/lib\").", SourceMap: dag.SourceMap("go.go", 117, 2)})), nil
 	default:
 		return nil, fmt.Errorf("unknown object %s", parentName)
 	}

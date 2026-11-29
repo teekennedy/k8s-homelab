@@ -47,9 +47,10 @@ func New(
 func (m *Go) Modules(
 	ctx context.Context,
 	// +defaultPath="/"
-	// The scripts, releases.json and devenv-ci.json are here because Dagger
-	// modules go:embed them; without them those modules do not build.
-	// +ignore=["*", "!**/*.go", "!**/go.mod", "!**/go.sum", "!.dagger/**/scripts/*.sh", "!.dagger/modules/release/releases.json", "!.dagger/modules/nix/devenv-ci.json", "!.golangci.yaml"]
+	// The scripts, releases.json, devenv-ci.json and the invite service's web
+	// files are here because modules go:embed them; without them those modules
+	// do not build.
+	// +ignore=["*", "!**/*.go", "!**/go.mod", "!**/go.sum", "!.dagger/**/scripts/*.sh", "!.dagger/modules/release/releases.json", "!.dagger/modules/nix/devenv-ci.json", "!k8s/apps/invites/files/server/web/static/*", "!k8s/apps/invites/files/server/web/templates/*", "!.golangci.yaml"]
 	source *dagger.Directory,
 ) (*GoModules, error) {
 	goModFiles, err := source.Glob(ctx, "**/go.mod")

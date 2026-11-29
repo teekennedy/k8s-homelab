@@ -1,0 +1,83 @@
+{{define "content"}}
+<div class="narrow">
+  <h1>{{.Title}}</h1>
+  {{if not .Data.HasKeys}}
+  <p>Invites are signed with a security key, and none has been added yet.
+    <a href="/admin/keys">Add a security key</a> first.</p>
+  {{else if and .Data.Invite (eq .Data.Invite.Status "Used")}}
+  <p>{{.Data.Invite.Username}} has already used this invite, so it can't be changed.
+    <a href="/admin">See all invites</a>.</p>
+  {{else}}
+  {{with .Data.Invite}}
+  <form id="label-form" data-key="{{.Key}}">
+    <div class="field">
+      <label for="only-label">Label</label>
+      <input id="only-label" name="label" value="{{.Label}}" required maxlength="100">
+      <p class="hint">Only admins see this. You don't need your security key to change it.</p>
+    </div>
+    <p class="error" id="label-error" role="alert"></p>
+    <button class="quiet">Save label</button>
+  </form>
+  <h2>Access and expiry</h2>
+  <p>The link stays the same. You'll need your security key to save these changes.</p>
+  {{end}}
+  <form id="invite-form" data-rp-id="{{.Data.RPID}}" data-max-days="{{.Data.MaxDays}}"
+    {{with .Data.Invite}}data-key="{{.Key}}" data-expires="{{.Payload.ExpiresAt}}"{{end}}>
+    {{if not .Data.Invite}}
+    <div class="field">
+      <label for="label">Label</label>
+      <input id="label" name="label" required maxlength="100" autofocus aria-describedby="label-hint">
+      <p class="hint" id="label-hint">Who is this invite for? Only admins see this.</p>
+    </div>
+    {{end}}
+    <fieldset>
+      <legend>Groups</legend>
+      {{range .Data.Groups}}
+      <label class="check">
+        <input type="checkbox" name="group" value="{{.Name}}" {{if .Checked}}checked{{end}}
+          data-requires="{{range $i, $r := .Requires}}{{if $i}} {{end}}{{$r}}{{end}}">
+        <span>{{.Name}}{{if .Requires}} <span class="hint">also needs {{range $i, $r := .Requires}}{{if $i}}, {{end}}{{$r}}{{end}}</span>{{end}}</span>
+      </label>
+      {{else}}
+      <p>None of the groups that invites can grant exist in LLDAP.</p>
+      {{end}}
+    </fieldset>
+    <div class="field">
+      <label for="expiry">Expires</label>
+      <select id="expiry" name="expiry">
+        {{if .Data.Invite}}<option value="keep">Keep the current expiry</option>{{end}}
+        <option value="1">In 1 day</option>
+        <option value="7" {{if not .Data.Invite}}selected{{end}}>In 1 week</option>
+        <option value="30">In 30 days</option>
+        <option value="custom">At a date and time you choose</option>
+      </select>
+    </div>
+    <div class="field" id="custom-field" hidden>
+      <label for="custom">Date and time</label>
+      <input id="custom" name="custom" type="datetime-local">
+      <p class="hint">In your time zone, up to {{.Data.MaxDays}} days from now.</p>
+    </div>
+    <p class="error" id="page-error" role="alert"></p>
+    <div class="buttons">
+      <button>Review invite</button>
+      <a class="button quiet" href="/admin">Cancel</a>
+    </div>
+  </form>
+
+  <dialog id="sign-dialog" aria-labelledby="sign-title">
+    <h2 id="sign-title">Sign this invite</h2>
+    <p>Check what the invite will allow.</p>
+    <dl>
+      <dt>Groups</dt><dd id="review-groups"></dd>
+      <dt>Expires</dt><dd id="review-expires"></dd>
+    </dl>
+    <p class="error" id="sign-error" role="alert"></p>
+    <p id="sign-status" role="status"></p>
+    <div class="buttons">
+      <button type="button" id="sign">Sign with security key</button>
+      <button type="button" class="quiet" data-close>Go back</button>
+    </div>
+  </dialog>
+  {{end}}
+</div>
+{{end}}

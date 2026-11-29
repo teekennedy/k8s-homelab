@@ -1,0 +1,86 @@
+{{define "content"}}
+<div class="invite">
+  <div class="slot" id="slot" aria-hidden="true">
+    <svg viewBox="0 0 200 200">
+      <circle class="recess" cx="100" cy="100" r="92"/>
+      <circle class="recess-edge" cx="100" cy="100" r="92"/>
+      <circle class="outline" cx="100" cy="100" r="76"/>
+      <g class="token">
+        <circle class="brass" cx="100" cy="100" r="88"/>
+        <circle class="rim" cx="100" cy="100" r="76"/>
+        <text class="initial" id="initial" x="100" y="103" text-anchor="middle" dominant-baseline="middle"></text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="steps">
+    <noscript><p class="error">Turn on JavaScript to use your invite.</p></noscript>
+
+    <section id="loading"><p role="status">Checking your invite…</p></section>
+
+    <section id="unusable" hidden>
+      <h1 tabindex="-1">This link doesn't work</h1>
+      <p id="unusable-text"></p>
+      <button type="button" id="retry" hidden>Try again</button>
+    </section>
+
+    <section id="welcome" hidden>
+      <h1 tabindex="-1">You're invited to msng.to</h1>
+      <p>Create one account for everything that's been shared with you. It takes a couple of minutes, and you'll need to
+        check your email.</p>
+      <button type="button" id="begin">Accept invite</button>
+    </section>
+
+    <section id="details" hidden>
+      <h1 tabindex="-1">Create your account</h1>
+      <form id="accept" novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" required minlength="3" maxlength="30"
+            pattern="[a-z][a-z0-9]*([_\-][a-z0-9]+)*" autocomplete="username" autocapitalize="none" spellcheck="false"
+            aria-describedby="username-hint username-error">
+          <p class="hint" id="username-hint">3–30 lowercase letters and numbers, starting with a letter. You can put
+            single hyphens or underscores between them. You can't change this later.</p>
+          <p class="error" id="username-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required maxlength="254" autocomplete="email"
+            aria-describedby="email-hint email-error">
+          <p class="hint" id="email-hint">Check this carefully. We'll send your password link here.</p>
+          <p class="error" id="email-error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="displayName">Display name (optional)</label>
+          <input id="displayName" name="displayName" maxlength="64" autocomplete="name"
+            aria-describedby="displayName-hint displayName-error">
+          <p class="hint" id="displayName-hint">Letters, numbers, single spaces, periods, apostrophes and hyphens,
+            starting with a letter. If you leave this blank, we'll use your username.</p>
+          <p class="error" id="displayName-error" role="alert"></p>
+        </div>
+        <p class="error" id="form-error" role="alert"></p>
+        <button id="create">Create account</button>
+        <p class="hint" id="progress" role="status"></p>
+      </form>
+    </section>
+
+    <section id="done" hidden>
+      <h1 tabindex="-1">Now set your password</h1>
+      <p>Your account is ready, <strong id="done-name"></strong>. Your username is
+        <strong id="done-username"></strong>.</p>
+      <ol>
+        <li><a href="{{.Data.PasswordURL}}" target="_blank" rel="noopener noreferrer">Open the password page</a> and
+          enter your username.</li>
+        <li>Open the email sent to <strong id="done-email"></strong> and follow its link. If you don't see it, check
+          your spam folder.</li>
+        <li>Choose a password, then sign in. Use 12–128 characters. Don't start or end with a space. Plain letters,
+          numbers and symbols work best on TVs and other devices.</li>
+        <li id="done-jellyfin" hidden><strong>The first time, sign in to Jellyfin with your username and password, not
+          SSO.</strong></li>
+        <li id="done-seerr" hidden>Then sign in to Seerr with the same Jellyfin username and password.</li>
+      </ol>
+      <p class="hint">Is that email address wrong? Contact the person who invited you. They'll need to fix it.</p>
+    </section>
+  </div>
+</div>
+{{end}}

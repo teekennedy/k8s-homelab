@@ -1,0 +1,32 @@
+{{define "content"}}
+<div class="narrow">
+  <h1>Security keys</h1>
+  {{if .Data.Signers}}
+  <p>These keys can sign invites:</p>
+  <ul>{{range .Data.Signers}}<li>{{.Name}}</li>{{end}}</ul>
+  {{else}}
+  <p>No keys can sign invites yet. Add your main key, then a backup.</p>
+  {{end}}
+
+  <h2>Add a key</h2>
+  <p>Your Authelia registration doesn't work here, so register the same key again for this site. The key can't sign
+    invites until its config is committed and deployed.</p>
+  <form id="key-form" data-rp-id="{{.Data.RPID}}" data-admin="{{.Admin}}">
+    <div class="field">
+      <label for="name">Key name</label>
+      <input id="name" name="name" required maxlength="100" aria-describedby="name-hint">
+      <p class="hint" id="name-hint">For example, “{{.Admin}} main”. It's saved in git, which may be public.</p>
+    </div>
+    <p class="error" id="page-error" role="alert"></p>
+    <button>Register key</button>
+    <p class="hint" id="key-status" role="status"></p>
+  </form>
+
+  <section id="key-result" hidden>
+    <h2 tabindex="-1">Commit this config</h2>
+    <p>Add it to <code>inviteProvisioner.signers</code> in <code>k8s/platform/auth-system/values.yaml</code>.</p>
+    <pre id="yaml" tabindex="0"></pre>
+    <button type="button" class="quiet" id="copy-yaml">Copy config</button>
+  </section>
+</div>
+{{end}}

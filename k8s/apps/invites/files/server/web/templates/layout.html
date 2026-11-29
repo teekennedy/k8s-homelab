@@ -1,0 +1,26 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>{{.Title}} | msng.to</title>
+  <link rel="icon" href="/static/token.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  {{with .Script}}<script type="module" src="/static/{{.}}"></script>{{end}}
+</head>
+<body>
+  <header class="site">
+    <span class="wordmark">msng.to</span>
+    {{if .Admin}}
+    <nav aria-label="Admin">
+      <a href="/admin">Invites</a>
+      <a href="/admin/keys">Security keys</a>
+      <form method="post" action="/admin/logout"><button class="link">Sign out {{.Admin}}</button></form>
+    </nav>
+    {{end}}
+  </header>
+  <main>{{template "content" .}}</main>
+</body>
+</html>{{end}}
