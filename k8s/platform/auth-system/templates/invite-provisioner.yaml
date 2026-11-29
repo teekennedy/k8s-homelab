@@ -5,6 +5,13 @@ See k8s/apps/invites/README.md.
 */}}
 {{- $cfg := .Values.inviteProvisioner }}
 {{- $name := "invite-provisioner" }}
+{{- /*
+Created by hand, and deliberately not templated. It holds the invited users and
+the ledger of used invites. ArgoCD could overwrite a new signup even with its
+data ignored: RespectIgnoreDifferences force-applies the values it read earlier.
+Creating an empty one automatically, such as after a rebuild, would make
+bootstrap delete every invited user.
+*/}}
 {{- $usersConfigMap := "lldap-bootstrap-invited-users" }}
 {{- $selector := dict "app.kubernetes.io/name" $name "app.kubernetes.io/instance" .Release.Name }}
 {{- $config := dict
@@ -17,24 +24,6 @@ See k8s/apps/invites/README.md.
   "namespace" .Release.Namespace
   "configMap" $usersConfigMap
   "jobPrefix" "lldap-bootstrap" }}
----
-# Users created by invites, and the ledger of used and revoked invites. The
-# provisioner owns the data. ArgoCD only creates it, and ignores changes to it
-# (see application.yaml).
-#
-# Losing or emptying users.json makes the next bootstrap delete every invited
-# user. Losing ledger.json lets unexpired invites be used again.
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: {{ $usersConfigMap }}
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false,Delete=false
-    helm.sh/resource-policy: keep
-data:
-  users.json: ""
-  ledger.json: "{}"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -72,7 +61,7 @@ rules:
   # To wait for bootstrap Jobs to finish.
   - apiGroups: ["batch"]
     resources: ["jobs"]
-    verbs: ["get", "list"]
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

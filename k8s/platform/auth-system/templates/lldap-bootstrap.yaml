@@ -98,8 +98,9 @@ spec:
             sources:
               - configMap:
                   name: lldap-bootstrap-user-configs
-              # Users created by invites (invite-provisioner.yaml). Later files
-              # win, and this one comes first, so it can't override the others.
+              # Users created by invites. Created by hand, not by this chart
+              # (see k8s/apps/invites/README.md). Later files win, and this one
+              # comes first, so it can't override the others.
               - configMap:
                   name: lldap-bootstrap-invited-users
                   items:

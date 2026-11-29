@@ -4,6 +4,28 @@ metadata:
   name: loki-alert-rules
   namespace: {{ .Release.Namespace }}
 data:
+  invite-alerts.yaml: |
+    groups:
+      - name: invites
+        interval: 1m
+        rules:
+          # Retries start one to two minutes apart. The window covers the gap,
+          # and the wait is longer than the window, so one failure can't fire it.
+          - alert: InviteSignupStuck
+            expr: |
+              sum by (namespace) (
+                count_over_time(
+                  {namespace="auth-system", app="invite-provisioner"} |= `finishing interrupted redemptions`
+                  [3m]
+                )
+              ) > 0
+            for: 5m
+            labels:
+              severity: critical
+              component: invites
+            annotations:
+              summary: An invited user's signup is stuck
+              description: "The invite provisioner can't finish a signup, or can't read the lldap-bootstrap-invited-users ConfigMap. If someone else has the invitee's username, the next bootstrap (any auth-system sync) could give them the invitee's email address, which can reset their password. Check with: kubectl -n auth-system logs deploy/invite-provisioner, then follow 'Stuck signups' in k8s/apps/invites/README.md."
   hardware-alerts.yaml: |
     groups:
       - name: hardware_errors

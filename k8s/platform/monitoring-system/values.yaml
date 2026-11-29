@@ -239,11 +239,13 @@ kube-prometheus-stack:
           # Firing alerts to OpenHands for an agent's first response.
           # `continue` so they also reach Discord below. Grouped by name
           # alone, so a storm of one alert is one notification. The matcher
-          # is the ignore list: alerts that are notifications, not problems.
+          # is the ignore list: alerts that are notifications, not problems,
+          # and InviteSignupStuck. Looking into that one means reading
+          # invitees' email addresses, and the agent reports to Discord.
           - receiver: openhands
             continue: true
             matchers:
-              - alertname !~ "KuredNodeRebooting"
+              - alertname !~ "KuredNodeRebooting|InviteSignupStuck"
             group_by: ['alertname']
             group_wait: 1m
             group_interval: 5m

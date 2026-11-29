@@ -760,6 +760,14 @@
       "automergeSchedule": ["* 2-9 * * *"]
     },
     {
+      "description": "One PR for both invite images. The service (k8s/apps/invites) and provisioner (k8s/platform/auth-system) share an API, so they must use the same version. The folder grouping above would split them into separate automerged PRs. Must come after every other groupName rule.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/teekennedy/k8s-homelab"],
+      "matchCurrentValue": "/^invites-/",
+      "groupName": "invites",
+      "groupSlug": "invites"
+    },
+    {
       "description": "qBittorrent settings. Ignore the libtorrent version in tag. Do not automerge.",
       "automerge": false,
       "matchDatasources": [

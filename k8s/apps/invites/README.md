@@ -47,6 +47,28 @@ email, grant any group, and read files in the pod.
 Every Authelia user can sign in to Homepage, whatever groups their invite
 grants.
 
+## First-time setup
+
+Before `auth-system` first syncs, create the ConfigMap that holds the invited
+users. Bootstrap can't start without it, so the sync waits until it exists:
+
+```sh
+kubectl -n auth-system create configmap lldap-bootstrap-invited-users \
+  --from-literal=users.json= --from-literal=ledger.json='{}'
+```
+
+**Only do this on a cluster that has never had invited users.** Otherwise,
+[restore it](#backup-and-restore). With an empty one, bootstrap deletes every
+invited user. Each cluster that runs `auth-system`, including staging, needs its
+own.
+
+It's deliberately not in a chart:
+
+- Argo CD could overwrite a new signup, even if it's set to ignore the data. It
+  applies the values it read earlier, without checking for changes since.
+- Nothing can create an empty one after a rebuild. Bootstrap stays blocked until
+  you restore it.
+
 ## Security keys
 
 Authelia's registrations only work on its own domain, so register the same key
@@ -74,8 +96,8 @@ The `lldap-bootstrap-invited-users` ConfigMap in `auth-system` has two files:
   it on every run. If a user is also in `humans.json` or `local.json`, those
   files win.
 - `ledger.json`: which invites have been used or revoked. **Don't edit it**
-  except to fix a stuck signup. Removing an entry lets its invite be used again
-  until it expires, and makes its username available again.
+  except to fix a stuck signup, and **never remove an entry**. That lets its
+  invite be used again until it expires, and makes its username available again.
 
 The admin pages can't change users. To change one, including to fix a mistyped
 email address, edit `users.json`:
@@ -101,8 +123,10 @@ their username, or an invitee could take over their old app accounts.
 
 ### Stuck signups
 
-The provisioner saves each user before creating their account. It retries
-unfinished signups every minute, and logs an error each time one fails:
+The provisioner saves each user before creating their account. It keeps retrying
+unfinished signups, and logs an error each time one fails. If that continues for
+more than five minutes, the `InviteSignupStuck` alert fires. It also fires if the
+provisioner can't read `lldap-bootstrap-invited-users`. Check the logs:
 
 ```sh
 kubectl -n auth-system logs deploy/invite-provisioner
@@ -115,11 +139,13 @@ account's UUID in LLDAP.
 
 - **It's the invitee's:** make `users.json` and LLDAP match. The next retry
   finishes the signup.
-- **It's someone else's:** remove the invitee's object from `users.json`. Also
-  remove the pending redemption from `ledger.json`, unless it has a `userUuid`:
-  that invite has already created an account, so it mustn't work again. Leaving
-  that redemption pending is safe, but it logs an error every minute. Delete the
-  invite, and create a new one if needed.
+- **It's someone else's:** in one edit, remove the invitee's object from
+  `users.json` and change the redemption's `status` in `ledger.json` from
+  `pending` to `complete`. That stops the retries. The invite and username still
+  can't be used again. Create a new invite if needed.
+
+The alert makes this easier to catch, but doesn't stop bootstrap. Any
+`auth-system` sync can run it, including one from an automerged update.
 
 An invitee's account can also be deleted if its email address changes in LLDAP
 just after it's created, before its UUID is saved. If that happens, create a new
@@ -127,8 +153,8 @@ invite.
 
 ## Backup and restore
 
-**Bootstrap deletes every user that isn't in its files.** If `users.json` is
-missing, the Job can't start, so it deletes nobody. **If it's empty, bootstrap
+**Bootstrap deletes every user that isn't in its files.** If the ConfigMap or
+its `users.json` is missing, the Job can't start, so it deletes nobody. **If it's empty, bootstrap
 deletes every invited user.** Their Authelia registrations and app accounts
 aren't deleted, but their passwords are lost.
 
@@ -153,11 +179,10 @@ kubectl -n auth-system get configmap lldap-bootstrap-invited-users -o json \
 ```
 
 **If you rebuild the cluster without restoring etcd, restore this ConfigMap
-before the first `auth-system` sync.** That sync creates it empty if it doesn't
-exist, then runs bootstrap:
+instead of creating an empty one.** Bootstrap can't start until you do:
 
 ```sh
-kubectl create namespace auth-system
+kubectl create namespace auth-system # if it doesn't exist yet
 kubectl create -f invited-users-backup.json
 ```
 
