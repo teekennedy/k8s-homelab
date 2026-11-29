@@ -32,6 +32,7 @@ func (s *Service) Handler(timeout time.Duration) http.Handler {
 		return api.RevokeResponse{Status: status}, err
 	}))
 	mux.HandleFunc("POST /v1/redeem", handle(timeout, s.Redeem))
+	mux.HandleFunc("POST /v1/accounts", handle(timeout, s.Accounts))
 	return mux
 }
 

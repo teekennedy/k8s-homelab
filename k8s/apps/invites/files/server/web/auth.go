@@ -23,6 +23,7 @@ const (
 	sessionLifetime = time.Hour
 	loginLifetime   = 10 * time.Minute
 	maxEntries      = 1000
+	oidcTimeout     = 10 * time.Second
 )
 
 var errNotAdmin = errors.New("not in an admin group")
@@ -48,6 +49,7 @@ type login struct {
 // auth signs admins in with OIDC. Restarting the server signs everyone out.
 type auth struct {
 	config   AuthConfig
+	client   *http.Client
 	sessions *expiring[session]
 	logins   *expiring[login]
 
@@ -58,6 +60,7 @@ type auth struct {
 func newAuth(config AuthConfig, now func() time.Time) *auth {
 	return &auth{
 		config:   config,
+		client:   &http.Client{Timeout: oidcTimeout},
 		sessions: newExpiring[session](sessionLifetime, now),
 		logins:   newExpiring[login](loginLifetime, now),
 	}
@@ -78,11 +81,7 @@ func (a *auth) start(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	l := login{state: rand.Text(), nonce: rand.Text(), verifier: oauth2.GenerateVerifier()}
-	id, ok := a.logins.add(l)
-	if !ok {
-		return errors.New("too many sign-ins in progress")
-	}
-	setCookie(w, loginCookie, id, loginLifetime)
+	setCookie(w, loginCookie, a.logins.add(l), loginLifetime)
 	url := config.AuthCodeURL(l.state, oidc.Nonce(l.nonce), oauth2.S256ChallengeOption(l.verifier))
 	http.Redirect(w, r, url, http.StatusFound)
 	return nil
@@ -110,11 +109,7 @@ func (a *auth) finish(w http.ResponseWriter, r *http.Request) error {
 	if old, err := r.Cookie(sessionCookie); err == nil {
 		a.sessions.take(old.Value)
 	}
-	id, ok := a.sessions.add(session{username: username})
-	if !ok {
-		return errors.New("too many sessions")
-	}
-	setCookie(w, sessionCookie, id, sessionLifetime)
+	setCookie(w, sessionCookie, a.sessions.add(session{username: username}), sessionLifetime)
 	slog.InfoContext(r.Context(), "admin signed in", "user", username)
 	return nil
 }
@@ -132,6 +127,7 @@ func (a *auth) identify(ctx context.Context, code string, l login) (string, erro
 	if err != nil {
 		return "", err
 	}
+	ctx = oidc.ClientContext(ctx, a.client)
 	token, err := config.Exchange(ctx, code, oauth2.VerifierOption(l.verifier))
 	if err != nil {
 		return "", fmt.Errorf("exchanging code: %w", err)
@@ -182,8 +178,9 @@ func (a *auth) oauth2(ctx context.Context) (*oauth2.Config, *oidc.Provider, erro
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.provider == nil {
-		// The provider keeps this context to fetch keys later.
-		provider, err := oidc.NewProvider(context.WithoutCancel(ctx), a.config.Issuer)
+		// The provider keeps this context to fetch keys later. The client's
+		// timeout matters here, since every other sign-in waits for a.mu.
+		provider, err := oidc.NewProvider(oidc.ClientContext(context.WithoutCancel(ctx), a.client), a.config.Issuer)
 		if err != nil {
 			return nil, nil, fmt.Errorf("finding the identity provider: %w", err)
 		}
@@ -226,22 +223,26 @@ func newExpiring[T any](lifetime time.Duration, now func() time.Time) *expiring[
 	return &expiring[T]{lifetime: lifetime, now: now, entries: map[string]entry[T]{}}
 }
 
-// add returns the value's new ID, or false if there's no room.
-func (e *expiring[T]) add(value T) (id string, ok bool) {
+// add returns the value's new ID. If there's no room, it drops the oldest
+// value: anyone can start a sign-in, so refusing would let them lock out admins.
+func (e *expiring[T]) add(value T) string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	now := e.now()
+	var oldest string
 	for id, old := range e.entries {
 		if !now.Before(old.expires) {
 			delete(e.entries, id)
+		} else if oldest == "" || old.expires.Before(e.entries[oldest].expires) {
+			oldest = id
 		}
 	}
 	if len(e.entries) >= maxEntries {
-		return "", false
+		delete(e.entries, oldest)
 	}
-	id = rand.Text()
+	id := rand.Text()
 	e.entries[id] = entry[T]{value: value, expires: now.Add(e.lifetime)}
-	return id, true
+	return id
 }
 
 func (e *expiring[T]) get(id string) (value T, ok bool) { //nolint:ireturn // T is never an interface.

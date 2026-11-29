@@ -41,6 +41,7 @@ type Provisioner interface {
 	Verify(ctx context.Context, signed invite.Signed) error
 	Revoke(ctx context.Context, signed invite.Signed) (api.RevokeStatus, error)
 	Redeem(ctx context.Context, req api.RedeemRequest) (api.RedeemResponse, error)
+	Accounts(ctx context.Context, tokens []string) (map[string]api.Account, error)
 }
 
 // Options configure a Server.

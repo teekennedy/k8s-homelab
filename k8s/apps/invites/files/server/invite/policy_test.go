@@ -125,6 +125,14 @@ func TestNormalizeAcceptsNames(t *testing.T) {
 	}
 }
 
+func TestBlankDisplayNameAllowsAnyUsername(t *testing.T) {
+	p := valid()
+	p.Username, p.DisplayName = "al_ice", ""
+	if got, err := p.Normalize(nil); err != nil || got.DisplayName != "al_ice" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
 func TestNormalizeCleansUpInput(t *testing.T) {
 	got, err := invite.Profile{Username: " al-ice ", Email: " Alice+Invite@Example.COM "}.Normalize(nil)
 	want := invite.Profile{Username: "al-ice", Email: "alice+invite@example.com", DisplayName: "al-ice"}

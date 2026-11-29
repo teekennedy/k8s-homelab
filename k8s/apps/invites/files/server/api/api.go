@@ -65,6 +65,25 @@ type RedeemRequest struct {
 	Profile invite.Profile `json:"profile"`
 }
 
+// AccountsRequest asks which accounts invites have created. It needs their
+// tokens, so that only someone with an invite's link can find its account.
+type AccountsRequest struct {
+	Tokens []string `json:"tokens"`
+}
+
+// AccountsResponse holds the accounts that are ready, by token hash.
+type AccountsResponse struct {
+	Accounts map[string]Account `json:"accounts"`
+}
+
+// Account is an account that an invite created.
+type Account struct {
+	Username string   `json:"username"`
+	Groups   []string `json:"groups"`
+	// Removed means an admin has removed the account since.
+	Removed bool `json:"removed"`
+}
+
 // RedeemResponse is the user that was created.
 type RedeemResponse struct {
 	Profile invite.Profile `json:"profile"`

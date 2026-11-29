@@ -36,6 +36,8 @@ import (
 type directory struct {
 	groups map[string]int
 	users  []provisioner.DirectoryUser
+	// groupErr makes AddToGroup fail, which leaves a redemption pending.
+	groupErr error
 }
 
 func (d *directory) Groups(context.Context) (map[string]int, error) { return d.groups, nil }
@@ -43,11 +45,14 @@ func (d *directory) Groups(context.Context) (map[string]int, error) { return d.g
 func (d *directory) Users(context.Context) ([]provisioner.DirectoryUser, error) { return d.users, nil }
 
 func (d *directory) CreateUser(_ context.Context, u provisioner.User) error {
-	d.users = append(d.users, provisioner.DirectoryUser{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName})
+	d.users = append(d.users, provisioner.DirectoryUser{ID: u.ID, UUID: u.ID, Email: u.Email, DisplayName: u.DisplayName})
 	return nil
 }
 
 func (d *directory) AddToGroup(_ context.Context, id string, group int) error {
+	if d.groupErr != nil {
+		return d.groupErr
+	}
 	for i := range d.users {
 		for name, groupID := range d.groups {
 			if d.users[i].ID == id && groupID == group {
@@ -82,7 +87,7 @@ func (c *cluster) BootstrapActive(context.Context) (bool, error) { return false,
 // flaky is a real client for a real provisioner, with calls that can fail.
 type flaky struct {
 	Provisioner
-	revokeErr error
+	revokeErr, accountsErr error
 	// beforeRevoke runs ahead of each revocation.
 	beforeRevoke func()
 }
@@ -95,6 +100,13 @@ func (f *flaky) Revoke(ctx context.Context, signed invite.Signed) (api.RevokeSta
 		return "", f.revokeErr
 	}
 	return f.Provisioner.Revoke(ctx, signed) //nolint:wrapcheck // A fake.
+}
+
+func (f *flaky) Accounts(ctx context.Context, tokens []string) (map[string]api.Account, error) {
+	if f.accountsErr != nil {
+		return nil, f.accountsErr
+	}
+	return f.Provisioner.Accounts(ctx, tokens) //nolint:wrapcheck // A fake.
 }
 
 // idp is an OIDC provider. Tests change its fields to make it misbehave.
@@ -183,6 +195,8 @@ type fixture struct {
 	key     *invitetest.Key
 	idp     *idp
 	dir     *directory
+	cluster *cluster
+	service *provisioner.Service
 	flaky   *flaky
 	store   *Store
 	server  *httptest.Server
@@ -201,19 +215,20 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := provisioner.New(provisioner.Options{
+	f.cluster = &cluster{ledger: "{}"}
+	f.service, err = provisioner.New(provisioner.Options{
 		Verifier: verifier, Signers: signers,
 		Allowed: []invite.Group{
 			{Name: "jellyfin-users"}, {Name: "seerr-users", Requires: []string{"jellyfin-users"}}, {Name: "romm-users"},
 		},
 		Reserved:  func() ([]string, error) { return []string{"release-bot"}, nil },
-		Directory: f.dir, Cluster: &cluster{ledger: "{}"}, Now: clock,
+		Directory: f.dir, Cluster: f.cluster, Now: clock,
 		BootstrapWait: time.Second, BootstrapPoll: time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	internal := httptest.NewServer(service.Handler(5 * time.Second))
+	internal := httptest.NewServer(f.service.Handler(5 * time.Second))
 	t.Cleanup(internal.Close)
 	f.flaky = &flaky{Provisioner: NewClient(internal.URL, 5*time.Second)}
 
@@ -422,11 +437,91 @@ func TestAcceptCreatesUser(t *testing.T) {
 	if f.only().Username != "alice" {
 		t.Error("the invite isn't marked as used")
 	}
-	if code := f.lookup(record.Token); code != codeLinkUnusable {
-		t.Errorf("used link: got %q", code)
-	}
 	if !strings.Contains(f.do(http.MethodGet, "/admin", "").body, "Used") {
 		t.Error("the list doesn't show that the invite was used")
+	}
+}
+
+// lookupUsed opens a link again after its account was created.
+func (f *fixture) lookupUsed(token string) {
+	f.t.Helper()
+	var out struct {
+		Profile         invite.Profile
+		Jellyfin, Seerr bool
+	}
+	status, code := f.post("/api/invite/lookup", map[string]string{"token": token}, &out)
+	// Links can be forwarded, so this mustn't reveal the email address.
+	if status != http.StatusOK || out.Profile != (invite.Profile{Username: "alice"}) || !out.Jellyfin || out.Seerr {
+		f.t.Errorf("used link: got %d %s, %+v", status, code, out)
+	}
+}
+
+func TestUsedLinkShowsPasswordSteps(t *testing.T) {
+	f := newFixture(t)
+	f.mustSignIn()
+	record := f.create("jellyfin-users")
+	if status, code := f.accept(record.Token, "alice"); status != http.StatusOK {
+		t.Fatalf("accept: got %d %s", status, code)
+	}
+	f.lookupUsed(record.Token)
+
+	f.flaky.accountsErr = errors.New("unavailable")
+	if code := f.lookup(record.Token); code != api.CodeUnavailable {
+		t.Errorf("provisioner unavailable: got %q", code)
+	}
+	f.flaky.accountsErr = nil
+	f.cluster.users = "" // An admin removes the account.
+	if code := f.lookup(record.Token); code != codeLinkUnusable {
+		t.Errorf("removed account: got %q", code)
+	}
+}
+
+// TestBackgroundCompletion finishes an account after its request has failed.
+func TestBackgroundCompletion(t *testing.T) {
+	for name, open := range map[string]func(f *fixture, record Record){
+		"link": func(f *fixture, record Record) { f.lookupUsed(record.Token) },
+		"list": func(f *fixture, _ Record) {
+			if body := f.do(http.MethodGet, "/admin", "").body; !strings.Contains(body, "by alice") {
+				f.t.Error("the list doesn't show who used the invite")
+			}
+		},
+		"edit page": func(f *fixture, record Record) {
+			body := f.do(http.MethodGet, "/admin/invites/"+record.Key, "").body
+			if !strings.Contains(body, "alice has already used this invite") {
+				f.t.Error("the used invite can be edited")
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.mustSignIn()
+			record := f.create("jellyfin-users")
+			f.dir.groupErr = errors.New("unavailable")
+			if status, _ := f.accept(record.Token, "alice"); status != http.StatusServiceUnavailable {
+				t.Fatalf("accept: got %d", status)
+			}
+			if code := f.lookup(record.Token); code != "" || f.only().Username != "" {
+				t.Errorf("pending: got %q, used by %q", code, f.only().Username)
+			}
+			f.dir.groupErr = nil
+			if err := f.service.Reconcile(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			open(f, record)
+			if got := f.only().Username; got != "alice" {
+				t.Errorf("saved username %q", got)
+			}
+		})
+	}
+}
+
+func TestListWorksWithoutProvisioner(t *testing.T) {
+	f := newFixture(t)
+	f.mustSignIn()
+	f.create("jellyfin-users")
+	f.flaky.accountsErr = errors.New("unavailable")
+	if resp := f.do(http.MethodGet, "/admin", ""); resp.status != http.StatusOK || !strings.Contains(resp.body, "Ready") {
+		t.Errorf("got %d", resp.status)
 	}
 }
 
@@ -665,6 +760,24 @@ func TestSessionsEnd(t *testing.T) {
 	f.now = f.now.Add(sessionLifetime)
 	if status := f.do(http.MethodGet, "/admin", "").status; status != http.StatusFound {
 		t.Errorf("expired: got %d", status)
+	}
+}
+
+func TestFullStoreDropsOldestEntry(t *testing.T) {
+	now := time.Now()
+	e := newExpiring[int](time.Hour, func() time.Time { return now })
+	first := e.add(0)
+	now = now.Add(time.Second)
+	second := e.add(1)
+	for range maxEntries - 1 {
+		now = now.Add(time.Millisecond)
+		e.add(2)
+	}
+	if _, ok := e.get(first); ok {
+		t.Error("the oldest entry was kept")
+	}
+	if _, ok := e.get(second); !ok {
+		t.Error("a newer entry was dropped")
 	}
 }
 

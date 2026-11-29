@@ -27,6 +27,7 @@ func (e *RejectedError) Error() string { return "LLDAP: " + e.Message }
 // DirectoryUser is a user in LLDAP.
 type DirectoryUser struct {
 	ID          string
+	UUID        string
 	Email       string
 	DisplayName string
 	Groups      []string
@@ -76,6 +77,7 @@ func (l *LLDAP) Users(ctx context.Context) ([]DirectoryUser, error) {
 	var data struct {
 		Users []struct {
 			ID          string `json:"id"`
+			UUID        string `json:"uuid"`
 			Email       string `json:"email"`
 			DisplayName string `json:"displayName"`
 			Groups      []struct {
@@ -83,13 +85,13 @@ func (l *LLDAP) Users(ctx context.Context) ([]DirectoryUser, error) {
 			} `json:"groups"`
 		} `json:"users"`
 	}
-	query := `query {users {id email displayName groups {displayName}}}`
+	query := `query {users {id uuid email displayName groups {displayName}}}`
 	if err := l.query(ctx, query, nil, &data); err != nil {
 		return nil, err
 	}
 	users := make([]DirectoryUser, 0, len(data.Users))
 	for _, u := range data.Users {
-		user := DirectoryUser{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName}
+		user := DirectoryUser{ID: u.ID, UUID: u.UUID, Email: u.Email, DisplayName: u.DisplayName}
 		for _, g := range u.Groups {
 			user.Groups = append(user.Groups, g.DisplayName)
 		}

@@ -76,6 +76,10 @@ func serve(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
+	adminGroups := strings.Split(vars["ADMIN_GROUPS"], ",")
+	for i, group := range adminGroups {
+		adminGroups[i] = strings.TrimSpace(group)
+	}
 	store, err := web.OpenStore(ctx, vars["DATABASE"])
 	if err != nil {
 		return fmt.Errorf("opening store: %w", err)
@@ -88,7 +92,7 @@ func serve(ctx context.Context) (err error) {
 			Issuer:       vars["OIDC_ISSUER"],
 			ClientID:     vars["OIDC_CLIENT_ID"],
 			ClientSecret: vars["OIDC_CLIENT_SECRET"],
-			AdminGroups:  strings.Split(vars["ADMIN_GROUPS"], ","),
+			AdminGroups:  adminGroups,
 		},
 		Store:       store,
 		Provisioner: web.NewClient(vars["PROVISIONER_URL"], clientTimeout),

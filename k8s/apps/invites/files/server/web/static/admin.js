@@ -11,7 +11,8 @@ for (const button of document.querySelectorAll("[data-close]")) {
 }
 
 async function copy(button, text, errorBox) {
-  const label = button.textContent;
+  // The button may still say "Copied" from the last click.
+  const label = button.dataset.label ??= button.textContent;
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -113,8 +114,9 @@ async function challenge(payload) {
   return crypto.subtle.digest("SHA-256", message);
 }
 
-async function sign(payload, credentials, rpId) {
+async function sign(payload, credentials, rpId, signal) {
   const credential = await navigator.credentials.get({
+    signal,
     publicKey: {
       challenge: await challenge(payload),
       rpId,
@@ -140,6 +142,7 @@ function setUpInvite(form) {
   const dialog = $("sign-dialog");
   const boxes = [...form.querySelectorAll("[name=group]")];
   let draft;
+  let signing;
   setUpGroups(boxes);
   form.elements.expiry.addEventListener("change", () => {
     const custom = form.elements.expiry.value === "custom";
@@ -170,13 +173,26 @@ function setUpInvite(form) {
     });
   });
 
+  // Otherwise a later touch would sign this draft while a newer one is shown.
+  dialog.addEventListener("close", () => signing?.abort());
+
   $("sign").addEventListener("click", (event) => run(event.target, $("sign-error"), async () => {
     const { id, bytes, credentials } = draft;
+    signing = new AbortController();
+    const { signal } = signing;
     try {
       $("sign-status").textContent = "Touch your security key when it flashes.";
-      const assertion = await sign(bytes, credentials, form.dataset.rpId);
+      const assertion = await sign(bytes, credentials, form.dataset.rpId, signal);
+      signal.throwIfAborted();
       $("sign-status").textContent = "Saving the invite…";
-      await post(`/admin/api/drafts/${encodeURIComponent(id)}/sign`, { assertion });
+      try {
+        await post(`/admin/api/drafts/${encodeURIComponent(id)}/sign`, { assertion });
+      } catch (error) {
+        // A draft can only be sent once, so trying again needs a new review.
+        dialog.close();
+        $("page-error").textContent = error.message;
+        return;
+      }
       location.assign("/admin");
     } finally {
       $("sign-status").textContent = "";

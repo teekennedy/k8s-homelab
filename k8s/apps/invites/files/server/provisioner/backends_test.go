@@ -46,11 +46,11 @@ func TestLLDAPReadsUsers(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer t" {
 			t.Error("missing token")
 		}
-		_, _ = w.Write([]byte(`{"data":{"users":[{"id":"bob","email":"b@x.co","displayName":"Bob","groups":[{"displayName":"g"}]}]}}`))
+		_, _ = w.Write([]byte(`{"data":{"users":[{"id":"bob","uuid":"u","email":"b@x.co","displayName":"Bob","groups":[{"displayName":"g"}]}]}}`))
 	})
 	for range 2 {
 		users, err := client.Users(t.Context())
-		if err != nil || len(users) != 1 || users[0].ID != "bob" || users[0].Groups[0] != "g" {
+		if err != nil || len(users) != 1 || users[0].ID != "bob" || users[0].UUID != "u" || users[0].Groups[0] != "g" {
 			t.Errorf("got %+v, %v", users, err)
 		}
 	}

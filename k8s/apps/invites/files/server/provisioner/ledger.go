@@ -39,6 +39,10 @@ type Redemption struct {
 	Signer    string    `json:"signer"`
 	Time      time.Time `json:"time"`
 	Status    Status    `json:"status"`
+	// UserUUID identifies the account in LLDAP, once it's known to be this
+	// redemption's. It stays the same if the account is edited, but not if it's
+	// deleted and created again.
+	UserUUID string `json:"userUuid,omitempty"`
 }
 
 // Revocation stops an invite from being used until it expires.
@@ -148,10 +152,12 @@ func (s *State) redemption(match func(Redemption) bool) *Redemption {
 	return nil
 }
 
-// Undo removes a pending redemption and its user.
+// Undo removes a pending redemption and its user, unless it's known to have
+// created an account: bootstrap would delete that account, and the token would
+// work again.
 func (s *State) Undo(tokenHash string) {
 	r := s.Redemption(tokenHash)
-	if r == nil || r.Status != Pending {
+	if r == nil || r.Status != Pending || r.UserUUID != "" {
 		return
 	}
 	username := r.Username

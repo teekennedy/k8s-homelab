@@ -7,6 +7,15 @@ import (
 	"git.msng.to/teekennedy/k8s-homelab/invites/api"
 )
 
+func (f *fixture) wantAllComplete() {
+	f.t.Helper()
+	for _, r := range f.state().Ledger.Redemptions {
+		if r.Status != Complete || r.UserUUID == "" {
+			f.t.Errorf("%s: %s, UUID %q", r.Username, r.Status, r.UserUUID)
+		}
+	}
+}
+
 // TestRealLLDAP redeems invites against the LLDAP server at LLDAP_TEST_URL,
 // which needs an admin user called admin, with the password in
 // LLDAP_TEST_PASSWORD, and the fixture's groups. It writes users.json to
@@ -39,11 +48,7 @@ func TestRealLLDAP(t *testing.T) {
 			}
 		}
 	}
-	for _, r := range f.state().Ledger.Redemptions {
-		if r.Status != Complete {
-			t.Errorf("%s: %s", r.Username, r.Status)
-		}
-	}
+	f.wantAllComplete()
 	if path := os.Getenv("LLDAP_TEST_USERS"); path != "" {
 		//nolint:gosec // G703: the path comes from whoever runs the test.
 		if err := os.WriteFile(path, []byte(f.cluster.users), 0o600); err != nil {

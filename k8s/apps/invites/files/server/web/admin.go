@@ -129,6 +129,7 @@ func (s *Server) listPage(w http.ResponseWriter, r *http.Request, admin string) 
 		s.renderUnavailable(w, r, err)
 		return
 	}
+	s.refresh(r.Context(), records)
 	rows := make([]inviteRow, 0, len(records))
 	for _, record := range records {
 		rows = append(rows, s.row(record))
@@ -164,7 +165,9 @@ func (s *Server) editPage(w http.ResponseWriter, r *http.Request, admin string) 
 	case err != nil:
 		s.renderUnavailable(w, r, err)
 	default:
-		row := s.row(record)
+		records := []Record{record}
+		s.refresh(r.Context(), records)
+		row := s.row(records[0])
 		s.renderEdit(w, r, admin, &row)
 	}
 }
@@ -237,11 +240,7 @@ func (s *Server) createDraft(w http.ResponseWriter, r *http.Request, admin strin
 		writeError(w, r, err)
 		return
 	}
-	id, ok := s.drafts.add(d)
-	if !ok {
-		writeError(w, r, errors.New("too many drafts"))
-		return
-	}
+	id := s.drafts.add(d)
 	credentials := make([]string, 0, len(config.Signers))
 	for _, signer := range config.Signers {
 		credentials = append(credentials, signer.CredentialID)

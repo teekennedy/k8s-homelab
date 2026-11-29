@@ -114,7 +114,8 @@ func (p Profile) Normalize(reserved []string) (Profile, error) {
 	// Phones type a curly apostrophe by default.
 	name = strings.ReplaceAll(name, "\u2019", "'")
 	if name == "" {
-		name = username
+		// Usernames can have underscores, so this would fail the check below.
+		return Profile{Username: username, Email: email, DisplayName: username}, nil
 	}
 	if err := checkDisplayName(name); err != nil {
 		return Profile{}, err

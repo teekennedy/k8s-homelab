@@ -36,13 +36,16 @@ function problem(name) {
     "periods, apostrophes and hyphens.";
 }
 
+// The display name and email are blank if the link was opened again later.
 function finish({ profile, jellyfin, seerr }) {
-  $("done-name").textContent = profile.displayName;
+  const name = profile.displayName || profile.username;
+  $("done-name").textContent = name;
   $("done-username").textContent = profile.username;
-  $("done-email").textContent = profile.email;
+  $("done-email").textContent = profile.email || "your email address";
+  $("done-wrong-email").hidden = !profile.email;
   $("done-jellyfin").hidden = !jellyfin;
   $("done-seerr").hidden = !seerr;
-  $("initial").textContent = [...profile.displayName][0].toUpperCase();
+  $("initial").textContent = [...name][0].toUpperCase();
   $("slot").classList.add("filled");
   show("done");
 }
@@ -50,8 +53,9 @@ function finish({ profile, jellyfin, seerr }) {
 async function lookup() {
   show("loading");
   try {
-    await post("/api/invite/lookup", { token });
-    show("welcome");
+    const result = await post("/api/invite/lookup", { token });
+    if (result.profile) finish(result);
+    else show("welcome");
   } catch (error) {
     const unusable = error.code === "link_unusable";
     const title = $("unusable").querySelector("h1");
@@ -98,6 +102,8 @@ form.addEventListener("submit", async (event) => {
     if (fields.includes(error.field)) {
       setError(error.field, error.message);
       form.elements[error.field].focus();
+    } else if (error.code === "link_unusable") {
+      lookup(); // An earlier attempt may have finished.
     } else {
       $("form-error").textContent = error.message;
     }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -26,7 +27,7 @@ var (
 type fakeDirectory struct {
 	groups        map[string]int
 	users         []DirectoryUser
-	creates       int
+	creates       int // Also makes UUIDs unique.
 	before, after func(op string) error
 }
 
@@ -60,7 +61,9 @@ func (d *fakeDirectory) CreateUser(_ context.Context, u User) error {
 		return &RejectedError{Message: "user exists"}
 	}
 	d.creates++
-	d.users = append(d.users, DirectoryUser{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName})
+	d.users = append(d.users, DirectoryUser{
+		ID: u.ID, UUID: fmt.Sprintf("uuid-%d", d.creates), Email: u.Email, DisplayName: u.DisplayName,
+	})
 	return hook(d.after, "create")
 }
 
@@ -204,6 +207,14 @@ func (f *fixture) wantNothingSaved() {
 	f.t.Helper()
 	if s := f.state(); len(s.Users) != 0 || len(s.Ledger.Redemptions) != 0 {
 		f.t.Errorf("state was saved: %s, %+v", s.Users, s.Ledger)
+	}
+}
+
+func (f *fixture) wantPending() {
+	f.t.Helper()
+	s := f.state()
+	if len(s.Users) != 1 || len(s.Ledger.Redemptions) != 1 || s.Ledger.Redemptions[0].Status != Pending {
+		f.t.Errorf("want one pending redemption and its user: %s, %+v", s.Users, s.Ledger)
 	}
 }
 
@@ -446,7 +457,8 @@ func TestBootstrapCreatesUserFirst(t *testing.T) {
 	f.dir.before = func(op string) error {
 		if op == "create" {
 			f.dir.users = append(f.dir.users, DirectoryUser{
-				ID: "alice", Email: "alice@example.com", DisplayName: "Alice O'Brien", Groups: []string{"jellyfin-users"},
+				ID: "alice", UUID: "bootstrap", Email: "alice@example.com", DisplayName: "Alice O'Brien",
+				Groups: []string{"jellyfin-users"},
 			})
 		}
 		return nil
@@ -455,34 +467,175 @@ func TestBootstrapCreatesUserFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wantCreated()
+	if uuid := f.state().Ledger.Redemptions[0].UserUUID; uuid != "bootstrap" {
+		t.Errorf("saved UUID %q", uuid)
+	}
 }
 
-// TestNeverChangesSomeoneElse adds a different user with the same username
-// after ours is saved. Keeping our entry would make bootstrap give that user
-// the invitee's email address, which can reset their password.
+// TestNeverChangesSomeoneElse adds another user with the same username after
+// ours is saved. If their email is different, keeping our entry would make
+// bootstrap give that user the invitee's email address, which can reset their
+// password. If it's the same, the user may be ours, so bootstrap must not
+// delete them.
 func TestNeverChangesSomeoneElse(t *testing.T) {
-	for name, other := range map[string]DirectoryUser{
-		"different email": {ID: "alice", Email: "other@example.com", DisplayName: "Alice O'Brien"},
-		"different name":  {ID: "alice", Email: "alice@example.com", DisplayName: "Other"},
-		"more groups": {
-			ID: "alice", Email: "alice@example.com", DisplayName: "Alice O'Brien", Groups: []string{"full-admin"},
-		},
+	for name, tc := range map[string]struct {
+		other DirectoryUser
+		undo  bool
+	}{
+		"different email": {DirectoryUser{Email: "other@example.com", DisplayName: "Alice O'Brien"}, true},
+		"different name":  {DirectoryUser{Email: "alice@example.com", DisplayName: "Other"}, false},
+		"more groups": {DirectoryUser{
+			Email: "alice@example.com", DisplayName: "Alice O'Brien", Groups: []string{"full-admin"},
+		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
+			other := tc.other
+			other.ID, other.UUID = "alice", "other"
 			f.cluster.after = func(string) error {
 				f.cluster.after = nil
 				f.dir.users = append(f.dir.users, other)
 				return nil
 			}
 			_, err := f.Redeem(t.Context(), f.request())
-			wantField(t, err, "username")
-			f.wantNothingSaved()
+			if tc.undo {
+				wantField(t, err, "username")
+				f.wantNothingSaved()
+			} else {
+				if !errors.Is(err, errUnclear) {
+					t.Errorf("got %v", err)
+				}
+				f.wantPending()
+			}
 			got := find(f.dir.users, "alice")
 			if got.Email != other.Email || got.DisplayName != other.DisplayName || !slices.Equal(got.Groups, other.Groups) {
 				t.Errorf("changed the other user: %+v", got)
 			}
 		})
+	}
+}
+
+// interrupted returns a fixture whose account was created, but whose
+// redemption stopped before adding its groups.
+func interrupted(t *testing.T) (f *fixture, req api.RedeemRequest) {
+	t.Helper()
+	f = newFixture(t)
+	f.dir.before = func(op string) error {
+		if op == "group" {
+			return errCrash
+		}
+		return nil
+	}
+	req = f.request()
+	if _, err := f.Redeem(t.Context(), req); !errors.Is(err, errCrash) {
+		t.Fatalf("got %v", err)
+	}
+	f.dir.before = nil
+	f.wantPending()
+	return f, req
+}
+
+// TestChangedAccountIsFinished changes our account before its redemption
+// finishes. Undoing it would make bootstrap delete the account.
+func TestChangedAccountIsFinished(t *testing.T) {
+	for name, change := range map[string]func(*DirectoryUser){
+		"email":  func(u *DirectoryUser) { u.Email = "fixed@example.com" },
+		"name":   func(u *DirectoryUser) { u.DisplayName = "Alice" },
+		"groups": func(u *DirectoryUser) { u.Groups = append(u.Groups, "full-admin") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, req := interrupted(t)
+			user := find(f.dir.users, "alice")
+			change(user)
+			want := *user
+			if err := f.Reconcile(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			got := find(f.dir.users, "alice")
+			if got.UUID != want.UUID || got.Email != want.Email || got.DisplayName != want.DisplayName ||
+				!subset(want.Groups, got.Groups) || !subset([]string{"jellyfin-users", "seerr-users"}, got.Groups) {
+				t.Errorf("got %+v, want %+v with the invite's groups", got, want)
+			}
+			if s := f.state(); len(s.Users) != 1 || s.Ledger.Redemptions[0].Status != Complete {
+				t.Errorf("wrong state: %s, %+v", s.Users, s.Ledger)
+			}
+			req.Profile.Username = "mallory"
+			_, err := f.Redeem(t.Context(), req)
+			wantCode(t, err, api.CodeRedeemed)
+		})
+	}
+}
+
+// TestIdentifiedAccountIsNeverUndone replaces or deletes our account before
+// its redemption finishes. Its token must not work again.
+func TestIdentifiedAccountIsNeverUndone(t *testing.T) {
+	t.Run("replaced", func(t *testing.T) {
+		f, _ := interrupted(t)
+		*find(f.dir.users, "alice") = DirectoryUser{ID: "alice", UUID: "other", Email: "other@example.com"}
+		if err := f.Reconcile(t.Context()); !errors.Is(err, errUnclear) {
+			t.Errorf("got %v", err)
+		}
+		f.wantPending()
+		if groups := find(f.dir.users, "alice").Groups; len(groups) != 0 {
+			t.Errorf("added the other user to %v", groups)
+		}
+	})
+	t.Run("deleted, and can't be created again", func(t *testing.T) {
+		f, _ := interrupted(t)
+		f.dir.users = f.dir.users[:1]
+		f.dir.before = func(op string) error {
+			if op == "create" {
+				return &RejectedError{Message: "no"}
+			}
+			return nil
+		}
+		if err := f.Reconcile(t.Context()); err == nil {
+			t.Error("expected an error")
+		}
+		f.wantPending()
+	})
+	t.Run("deleted", func(t *testing.T) {
+		f, _ := interrupted(t)
+		old := f.state().Ledger.Redemptions[0].UserUUID
+		f.dir.users = f.dir.users[:1]
+		if err := f.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		f.wantCreated()
+		if uuid := f.state().Ledger.Redemptions[0].UserUUID; uuid == old || uuid != find(f.dir.users, "alice").UUID {
+			t.Errorf("saved UUID %q, was %q", uuid, old)
+		}
+	})
+}
+
+func TestAccounts(t *testing.T) {
+	f, req := interrupted(t)
+	accounts := func() map[string]api.Account {
+		t.Helper()
+		out, err := f.Accounts(t.Context(), api.AccountsRequest{Tokens: []string{"malformed", invite.NewToken(), req.Token}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.Accounts
+	}
+	if got := accounts(); len(got) != 0 {
+		t.Errorf("pending: got %+v", got)
+	}
+	if err := f.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := invite.HashToken(req.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]api.Account{hash: {Username: "alice", Groups: []string{"jellyfin-users", "seerr-users"}}}
+	if got := accounts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("complete: got %+v", got)
+	}
+	f.cluster.users = ""
+	want[hash] = api.Account{Username: "alice", Removed: true}
+	if got := accounts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("removed: got %+v", got)
 	}
 }
 
@@ -601,6 +754,25 @@ func TestRevoke(t *testing.T) {
 	_, err := f.Redeem(t.Context(), req)
 	wantCode(t, err, api.CodeRevoked)
 	wantCode(t, f.Verify(t.Context(), req.Invite), api.CodeRevoked)
+}
+
+func TestRevokeOutlastsUndo(t *testing.T) {
+	f := newFixture(t)
+	req := f.request()
+	f.dir.before = func(op string) error {
+		if op != "create" {
+			return nil
+		}
+		if status, err := f.Revoke(t.Context(), req.Invite); err != nil || status != api.Redeemed {
+			t.Errorf("pending invite: got %q, %v", status, err)
+		}
+		return &RejectedError{Message: "no"}
+	}
+	_, err := f.Redeem(t.Context(), req)
+	wantCode(t, err, api.CodeUnavailable)
+	f.dir.before = nil
+	_, err = f.Redeem(t.Context(), req)
+	wantCode(t, err, api.CodeRevoked)
 }
 
 func TestLinkWorksWithNewVersionAfterRevoke(t *testing.T) {

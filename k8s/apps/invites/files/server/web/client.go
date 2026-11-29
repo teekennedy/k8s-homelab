@@ -55,6 +55,13 @@ func (c *Client) Redeem(ctx context.Context, req api.RedeemRequest) (out api.Red
 	return out, c.call(ctx, http.MethodPost, "/v1/redeem", req, &out)
 }
 
+// Accounts returns the accounts that invites have created, by token hash.
+func (c *Client) Accounts(ctx context.Context, tokens []string) (map[string]api.Account, error) {
+	var out api.AccountsResponse
+	err := c.call(ctx, http.MethodPost, "/v1/accounts", api.AccountsRequest{Tokens: tokens}, &out)
+	return out.Accounts, err
+}
+
 func (c *Client) call(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader = http.NoBody
 	if in != nil {

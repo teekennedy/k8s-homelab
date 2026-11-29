@@ -23,6 +23,8 @@ const saveAttempts = 5
 var (
 	// errNotOurs means LLDAP has a different user with the saved username.
 	errNotOurs = errors.New("LLDAP has a different user with this username")
+	// errUnclear means the user in LLDAP has changed, but may be ours.
+	errUnclear = errors.New("LLDAP has a user with this username who may be this invite's, so an admin needs to check them")
 	// errNotCreated means LLDAP refused to create the user, and a successful
 	// lookup afterwards confirmed that they don't exist.
 	errNotCreated = errors.New("LLDAP refused to create the user")
@@ -137,9 +139,13 @@ func (s *Service) Revoke(ctx context.Context, signed invite.Signed) (api.RevokeS
 	status := api.Revoked
 	err = s.update(ctx, func(state *State) error {
 		status = api.Revoked
-		if state.Redemption(p.TokenHash) != nil {
+		if r := state.Redemption(p.TokenHash); r != nil {
 			status = api.Redeemed
-			return nil
+			if r.Status == Complete {
+				return nil
+			}
+			// A pending redemption can still be undone, so revoke it too. That
+			// doesn't stop it from finishing.
 		}
 		state.Revoke(p.ID, time.Unix(p.ExpiresAt, 0), s.Now())
 		return nil
@@ -164,12 +170,12 @@ func (s *Service) Redeem(ctx context.Context, req api.RedeemRequest) (api.Redeem
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	user, done, err := s.reserve(ctx, p, signer, req.Profile)
+	user, r, err := s.reserve(ctx, p, signer, req.Profile)
 	if err != nil {
 		return api.RedeemResponse{}, err
 	}
-	if !done {
-		if err := s.provision(ctx, p.TokenHash, user); err != nil {
+	if r.Status != Complete {
+		if err := s.provision(ctx, r, user); err != nil {
 			return api.RedeemResponse{}, err
 		}
 	}
@@ -177,6 +183,36 @@ func (s *Service) Redeem(ctx context.Context, req api.RedeemRequest) (api.Redeem
 		Profile: invite.Profile{Username: user.ID, Email: user.Email, DisplayName: user.DisplayName},
 		Groups:  user.Groups,
 	}, nil
+}
+
+// Accounts returns the accounts that invites have created, including any that
+// Reconcile finished. It leaves out accounts that aren't ready.
+func (s *Service) Accounts(ctx context.Context, req api.AccountsRequest) (api.AccountsResponse, error) {
+	state, err := s.Cluster.Load(ctx)
+	if err != nil {
+		return api.AccountsResponse{}, fmt.Errorf("loading state: %w", err)
+	}
+	accounts := map[string]api.Account{}
+	for _, token := range req.Tokens {
+		hash, err := invite.HashToken(token)
+		if err != nil {
+			continue
+		}
+		r := state.Redemption(hash)
+		if r == nil || r.Status != Complete {
+			continue
+		}
+		user, err := state.FindUser(r.Username)
+		if err != nil {
+			return api.AccountsResponse{}, err
+		}
+		account := api.Account{Username: r.Username, Removed: user == nil}
+		if user != nil {
+			account.Groups = user.Groups
+		}
+		accounts[hash] = account
+	}
+	return api.AccountsResponse{Accounts: accounts}, nil
 }
 
 // Reconcile finishes redemptions that were interrupted.
@@ -197,7 +233,7 @@ func (s *Service) Reconcile(ctx context.Context) error {
 			err = errors.New("the saved user is missing from users.json")
 		}
 		if err == nil {
-			err = s.provision(ctx, r.TokenHash, *user)
+			err = s.provision(ctx, r, *user)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("finishing redemption of invite %s: %w", r.InviteID, err))
@@ -231,14 +267,14 @@ func (s *Service) checkRedeemable(state *State, p invite.Payload) error {
 }
 
 // reserve saves the new user and a pending redemption, or finds the ones saved
-// by an earlier attempt. done means the user has already been created.
+// by an earlier attempt.
 func (s *Service) reserve(
 	ctx context.Context, p invite.Payload, signer string, profile invite.Profile,
-) (user User, done bool, err error) {
+) (user User, r Redemption, err error) {
 	err = s.update(ctx, func(state *State) error {
-		if r := state.Redemption(p.TokenHash); r != nil {
-			done = r.Status == Complete
-			user, err = resume(state, *r, p, profile)
+		if saved := state.Redemption(p.TokenHash); saved != nil {
+			r = *saved
+			user, err = resume(state, r, p, profile)
 			return err
 		}
 		if err := s.checkRedeemable(state, p); err != nil {
@@ -248,13 +284,14 @@ func (s *Service) reserve(
 		if err != nil {
 			return err
 		}
-		state.Ledger.Redemptions = append(state.Ledger.Redemptions, Redemption{
+		r = Redemption{
 			TokenHash: p.TokenHash, InviteID: p.ID, Username: user.ID,
 			Signer: signer, Time: s.Now().UTC(), Status: Pending,
-		})
+		}
+		state.Ledger.Redemptions = append(state.Ledger.Redemptions, r)
 		return state.AddUser(user)
 	})
-	return user, done, err
+	return user, r, err
 }
 
 // resume returns the saved user if this is a repeat of the same request.
@@ -313,7 +350,7 @@ func (s *Service) newUser(
 
 // provision creates a saved user in LLDAP, then marks their redemption
 // complete.
-func (s *Service) provision(ctx context.Context, tokenHash string, user User) error {
+func (s *Service) provision(ctx context.Context, r Redemption, user User) error {
 	// Someone may have edited the user by hand since they were saved.
 	if err := invite.CheckGroups(user.Groups, s.Allowed); err != nil {
 		return fmt.Errorf("checking the saved user: %w", err)
@@ -326,22 +363,31 @@ func (s *Service) provision(ctx context.Context, tokenHash string, user User) er
 	if err := s.waitForBootstrap(ctx); err != nil {
 		return err
 	}
-	existing, err := s.ensureUser(ctx, user)
+	existing, err := s.ensureUser(ctx, r, user)
 	if err != nil {
-		return s.handleCreateError(ctx, tokenHash, err)
+		return s.handleCreateError(ctx, r.TokenHash, err)
+	}
+	// Save this before anything else can fail, so that a retry recognizes the
+	// account even if an admin has changed it.
+	if err := s.updateRedemption(ctx, r.TokenHash, func(r *Redemption) { r.UserUUID = existing.UUID }); err != nil {
+		return err
 	}
 	if err := s.addGroups(ctx, *existing, groupIDs); err != nil {
 		return err
 	}
-	if err := s.checkCreated(ctx, user); err != nil {
+	if err := s.checkCreated(ctx, *existing, user.Groups); err != nil {
 		return err
 	}
+	return s.updateRedemption(ctx, r.TokenHash, func(r *Redemption) { r.Status = Complete })
+}
+
+func (s *Service) updateRedemption(ctx context.Context, tokenHash string, change func(*Redemption)) error {
 	return s.update(ctx, func(state *State) error {
 		r := state.Redemption(tokenHash)
 		if r == nil {
 			return errors.New("the redemption is missing from the ledger")
 		}
-		r.Status = Complete
+		change(r)
 		return nil
 	})
 }
@@ -381,10 +427,10 @@ func (s *Service) waitForBootstrap(ctx context.Context) error {
 	}
 }
 
-// ensureUser returns the user in LLDAP, creating them if needed. It returns
-// errNotOurs or errNotCreated when it's certain of either, and any other error
-// when the user may or may not exist.
-func (s *Service) ensureUser(ctx context.Context, user User) (*DirectoryUser, error) {
+// ensureUser returns the redemption's user in LLDAP, creating them if needed.
+// It returns errNotOurs or errNotCreated only when the redemption should be
+// undone, which is never after its account has been identified.
+func (s *Service) ensureUser(ctx context.Context, r Redemption, user User) (*DirectoryUser, error) {
 	existing, err := s.lookup(ctx, user.ID)
 	if err != nil {
 		return nil, err
@@ -395,7 +441,7 @@ func (s *Service) ensureUser(ctx context.Context, user User) (*DirectoryUser, er
 			return nil, errors.Join(createErr, err)
 		}
 		var rejected *RejectedError
-		if existing == nil && errors.As(createErr, &rejected) {
+		if existing == nil && r.UserUUID == "" && errors.As(createErr, &rejected) {
 			return nil, fmt.Errorf("%w: %w", errNotCreated, createErr)
 		}
 		if existing == nil {
@@ -404,10 +450,27 @@ func (s *Service) ensureUser(ctx context.Context, user User) (*DirectoryUser, er
 		// If creation failed but the user exists, bootstrap may have created
 		// them. The check below decides.
 	}
-	if !matches(*existing, user) || !subset(existing.Groups, user.Groups) {
-		return nil, errNotOurs
+	return existing, checkOwner(r, user, *existing)
+}
+
+// checkOwner checks that an account in LLDAP is the redemption's. An admin can
+// change an account before its redemption finishes, so a difference doesn't
+// prove that it's someone else's:
+//   - Undoing the redemption of our own account makes bootstrap delete it.
+//   - Keeping the redemption for someone else's account makes bootstrap give
+//     that account our email, which can reset its password. That can't happen
+//     if the emails are the same.
+func checkOwner(r Redemption, user User, got DirectoryUser) error {
+	switch {
+	case r.UserUUID != "" && got.UUID == r.UserUUID:
+		return nil
+	case matches(got, user) && subset(got.Groups, user.Groups):
+		return nil // Bootstrap can create it, or delete it and create it again.
+	case r.UserUUID == "" && !strings.EqualFold(got.Email, user.Email):
+		return errNotOurs
+	default:
+		return errUnclear
 	}
-	return existing, nil
 }
 
 // handleCreateError removes the saved user when that's certain to be safe.
@@ -449,13 +512,14 @@ func (s *Service) addGroups(ctx context.Context, user DirectoryUser, groupIDs ma
 	return nil
 }
 
-func (s *Service) checkCreated(ctx context.Context, user User) error {
-	got, err := s.lookup(ctx, user.ID)
+// checkCreated checks that the account still exists and has its groups.
+func (s *Service) checkCreated(ctx context.Context, account DirectoryUser, groups []string) error {
+	got, err := s.lookup(ctx, account.ID)
 	if err != nil {
 		return err
 	}
-	if got == nil || !matches(*got, user) || !subset(got.Groups, user.Groups) || !subset(user.Groups, got.Groups) {
-		return errors.New("the user in LLDAP doesn't match the one that was saved")
+	if got == nil || got.UUID != account.UUID || !subset(groups, got.Groups) {
+		return errors.New("the user in LLDAP was replaced, or isn't in all of their groups")
 	}
 	return nil
 }

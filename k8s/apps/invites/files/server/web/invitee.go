@@ -30,6 +30,9 @@ func (s *Server) invitePage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// lookup says whether a link can be used. If it already has been, it returns
+// what its owner needs to set their password. Links can be forwarded, so that
+// doesn't include their email address.
 func (s *Server) lookup(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Token string `json:"token"`
@@ -38,18 +41,49 @@ func (s *Server) lookup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	record, err := s.Store.ByToken(r.Context(), in.Token)
-	if err == nil {
-		err = s.Provisioner.Verify(r.Context(), record.Signed)
-	}
-	var apiErr *api.Error
-	if errors.As(err, &apiErr) && apiErr.Code == api.CodeInProgress {
-		err = nil // They can finish by entering the same details.
-	}
 	if err != nil {
 		writeError(w, r, hideReason(err))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, struct{}{})
+	err = s.Provisioner.Verify(r.Context(), record.Signed)
+	var refused *api.Error
+	switch {
+	case err == nil:
+		writeJSON(w, r, http.StatusOK, struct{}{})
+	case !errors.As(err, &refused):
+		writeError(w, r, err)
+	case refused.Code == api.CodeInProgress:
+		// They can finish by entering the same details.
+		writeJSON(w, r, http.StatusOK, struct{}{})
+	default:
+		s.lookupRefused(w, r, record, refused)
+	}
+}
+
+// lookupRefused responds to a link that the provisioner refused, which may be
+// because it was used. If its signer has been removed since, that's the reason
+// the provisioner gives instead.
+func (s *Server) lookupRefused(w http.ResponseWriter, r *http.Request, record Record, refused *api.Error) {
+	accounts, err := s.accounts(r.Context(), record)
+	if err != nil {
+		writeError(w, r, hideReason(err))
+		return
+	}
+	account, ok := accounts[record.Payload.TokenHash]
+	if !ok || account.Removed {
+		writeError(w, r, hideReason(refused))
+		return
+	}
+	writeJSON(w, r, http.StatusOK, finished(invite.Profile{Username: account.Username}, account.Groups))
+}
+
+// finished is the response for an account that's ready.
+func finished(profile invite.Profile, groups []string) map[string]any {
+	return map[string]any{
+		"profile":  profile,
+		"jellyfin": slices.Contains(groups, "jellyfin-users"),
+		"seerr":    slices.Contains(groups, "seerr-users"),
+	}
 }
 
 func (s *Server) accept(w http.ResponseWriter, r *http.Request) {
@@ -78,11 +112,7 @@ func (s *Server) accept(w http.ResponseWriter, r *http.Request) {
 		// The account exists, and the provisioner won't let the link be reused.
 		slog.ErrorContext(ctx, "recording that an invite was used", "error", err)
 	}
-	writeJSON(w, r, http.StatusOK, map[string]any{
-		"profile":  out.Profile,
-		"jellyfin": slices.Contains(out.Groups, "jellyfin-users"),
-		"seerr":    slices.Contains(out.Groups, "seerr-users"),
-	})
+	writeJSON(w, r, http.StatusOK, finished(out.Profile, out.Groups))
 }
 
 // hideReason replaces the errors that say why a link doesn't work.
