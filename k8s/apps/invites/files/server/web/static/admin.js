@@ -219,7 +219,9 @@ function setUpKeys(form) {
         authenticatorSelection: {
           authenticatorAttachment: "cross-platform",
           residentKey: "discouraged",
-          userVerification: "discouraged",
+          // With "discouraged", WebKit (used by Firefox on macOS) keeps asking for
+          // the PIN if the key requires one to register.
+          userVerification: "preferred",
         },
         attestation: "none",
         timeout: 60000,
