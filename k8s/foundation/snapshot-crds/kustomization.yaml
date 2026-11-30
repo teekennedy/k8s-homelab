@@ -9,4 +9,4 @@ kind: Kustomization
 #
 # Renovate tracks the `?ref=` via its built-in kustomize manager.
 resources:
-  - github.com/kubernetes-csi/external-snapshotter/client/config/crd?ref=v8.7.0
+  - github.com/kubernetes-csi/external-snapshotter/client/config/crd?ref=v8.7.1
