@@ -4,7 +4,7 @@
 image:
   # Built from files/server and released as invites-<version>.
   repository: ghcr.io/teekennedy/k8s-homelab
-  tag: invites-0.1.0@sha256:d38d4fdf4b8d2631e59a00ea9f7a82bcb2e46ef3ccb4bb890b25b2e1f8b5c876
+  tag: invites-0.1.1@sha256:35d4f15c30e7ac1b85dc684ad62102104d22de64a6b2c60d8d6839a345298490
   pullPolicy: IfNotPresent
 
 nameOverride: ""
