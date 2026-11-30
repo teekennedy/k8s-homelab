@@ -39,6 +39,7 @@
     "SaSetup:0x224" # retrain margin check
     "SaSetup:0x19C" # memory profile: 0 default SPD, 1 custom
     "SaSetup:0x19A(2)" # max memory frequency, MT/s, 0 = auto
+    "SaSetup:0x1F7" # SAGV: 0 off, 1 on
     "SaSetup:0x27(2)" # VDD mV, 0 = auto
     "SaSetup:0x29(2)" # VDDQ mV, 0 = auto
     "SaSetup:0x31(2)" # Rcomp WrDS
@@ -52,6 +53,13 @@
     "CpuSetup:0x461(2)" # SA voltage override, 0 = auto
     "CpuSetup:0x487(2)" # VccSA mV
   ];
+  # Not yet read with setup_var.efi on this board. It stops at the first error,
+  # so read these in separate calls to keep a failure from losing other readings.
+  separateReadVariables = [
+    # Max memory frequency in the BIOS menu: 0xFFFF auto, 0 default, else MT/s.
+    # Overwrites SaSetup:0x19A at boot.
+    "Setup:0xD77(2)"
+  ];
   presets = {
     read = [];
     rmt-on = ["SaSetup:0x1=0x1" "SaSetup:0x221=0x1" "SaSetup:0x1B4=0x0" "SaSetup:0x1A1=0x0"];
@@ -63,21 +71,30 @@
   # The EDK2 shell runs startup.nsh from its own directory and sets
   # %homefilesystem% to the filesystem it was loaded from (the ESP).
   setupVarEfi = "\\${lib.replaceStrings ["/"] ["\\"] espDir}\\setup_var.efi";
-  readArgs = lib.concatStringsSep " " readVariables;
-  startupNsh = pkgs.writeText "startup.nsh" (lib.concatMapStrings (l: l + "\r\n") [
-    "@echo -off"
-    "# Run by the ${bootEntry} boot entry: apply queued settings, record them, reset."
-    "# Press ESC during the countdown for an interactive shell instead."
-    "%homefilesystem%"
-    "cd \\${espStateDir}"
-    "${setupVarEfi} ${readArgs} >a before.txt"
-    "if exist action.nsh then"
-    "  action.nsh"
-    "  rm action.nsh"
-    "endif"
-    "${setupVarEfi} ${readArgs} >a after.txt"
-    "reset"
-  ]);
+  # dmpstore saves every variable, including the boot-services-only ones that
+  # Linux can't read.
+  recordSettings = textFile: dumpFile:
+    ["${setupVarEfi} ${lib.concatStringsSep " " readVariables} >a ${textFile}"]
+    ++ map (v: "${setupVarEfi} ${v} >>a ${textFile}") separateReadVariables
+    ++ ["dmpstore -all -s ${dumpFile}"];
+  startupNsh = pkgs.writeText "startup.nsh" (lib.concatMapStrings (l: l + "\r\n") ([
+      "@echo -off"
+      "# Run by the ${bootEntry} boot entry: apply queued settings, record them, reset."
+      "# Press ESC during the countdown for an interactive shell instead."
+      "%homefilesystem%"
+      "cd \\${espStateDir}"
+    ]
+    ++ recordSettings "before.txt" "before.bin"
+    ++ [
+      "if exist action.nsh then"
+      "  action.nsh"
+      "  rm action.nsh"
+      "endif"
+    ]
+    ++ recordSettings "after.txt" "after.bin"
+    ++ [
+      "reset"
+    ]));
 
   # setup_var.efi 0.3.1 prints junk after each value it writes
   # (SaSetup:0x1B4=0x01ptaltup:(); reads come out clean. The values are right
@@ -165,7 +182,10 @@
             tr -d '\r' < "$esp/action.txt" | awk -f ${cleanWriteOutput} > bios-setup-output.txt
           fi
           [ -e "$esp/queued.txt" ] && cp "$esp/queued.txt" bios-setup-queued.txt
-          rm -f "$esp/after.txt" "$esp/before.txt" "$esp/action.txt" "$esp/queued.txt"
+          # The full dumps include secrets (BIOS passwords, LoaderSystemToken).
+          [ -e "$esp/before.bin" ] && install -m 600 "$esp/before.bin" efivars-full-before.bin
+          [ -e "$esp/after.bin" ] && install -m 600 "$esp/after.bin" efivars-full.bin
+          rm -f "$esp"/{before,after}.{txt,bin} "$esp/action.txt" "$esp/queued.txt"
           cp bios-settings.txt "$state/bios-settings-current.txt"
           echo "bios_settings=recorded by the UEFI shell before this boot" >> meta.tmp
         elif [ -e "$state/bios-settings-current.txt" ]; then
@@ -184,6 +204,15 @@
           fi
         fi
         mv meta.tmp meta.txt
+      fi
+
+      # Missing or 0:0.0.0.0 until mei_me has read it, which can be after the
+      # first collection, so retry until there's a real version.
+      if ! grep -q '^me_fw_version=' meta.txt; then
+        me_fw=$(paste -sd' ' /sys/class/mei/mei0/fw_ver 2>/dev/null || true)
+        if [[ "$me_fw" =~ :[1-9] ]]; then
+          echo "me_fw_version=$me_fw" >> meta.txt
+        fi
       fi
 
       # Refreshed on every run.
