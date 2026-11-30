@@ -55,7 +55,10 @@ inviteProvisioner:
   # Public keys of the security keys that can sign invites. To add one, register
   # it at https://invites.msng.to/admin/keys. Removing one invalidates its
   # unused invites. Without any, no invites can be created.
-  signers: []
+  signers:
+    - name: "oxygen-yubikey"
+      credentialId: "QIIgULt2BdncKrjMdZvmmfOz-Kj5wlxEFu-R7wSyvVMQBcasclRb4fH9nZ_ReWPY06YIyfmXXmaaXw-aMTlcQA"
+      publicKey: "pQECAyYgASFYIJILV7Z_CSzJnI5-H3iHSFHe0u77PusLdGIonkFmAaWYIlggIXY-5tFRMS_Aj16em3F8RExl0UrRD6zwOJUcSMtIyGY"
   # The only groups that invites can grant. Before adding one, check which
   # usernames its app accepts and how it links accounts (see the README). The
   # provisioner refuses to start with an lldap_* or admin group.
