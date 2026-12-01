@@ -6,6 +6,10 @@
     ./nfs-mtls.nix
     ./zfs-textfile-exporter.nix
   ];
+
+  # SFP+ ports (X710). Only enp3s0f0np0 is used.
+  config.powersave.alwaysOnPciIds = ["8086:1572"];
+
   # My TeamGroup NVMe drive has been filling up its write cache and causing
   # writes to timeout multiple times a day.
   #
