@@ -329,18 +329,20 @@ a pod that keeps its name shows `0/1 Unknown`, and its init container logs
 
 `templates/reuse-lapi-credentials.yaml` works around this with a
 MutatingAdmissionPolicy that makes a pod reuse its saved credentials if LAPI
-still accepts them. It only applies to pods created after the policy. To
-replace older pods, or recover stuck ones:
+still accepts them. It only applies to pods created after the policy. When
+changing the policy, increment `msng.to/reuse-lapi-credentials` in
+`values.yaml` so Argo CD replaces the agent and AppSec pods. To recover stuck
+pods by hand:
 
 ```bash
 kubectl -n crowdsec rollout restart daemonset/crowdsec-agent deployment/crowdsec-appsec
 ```
 
-Check that a pod has the workaround (prints `1`):
+Check which pods have the workaround. Every line should end in `true`:
 
 ```bash
-kubectl -n crowdsec get pods -l type=agent \
-  -o jsonpath='{.items[0].spec.initContainers[0].command[2]}' | grep -c 'cscli lapi status'
+kubectl -n crowdsec get pods -l 'type in (agent,appsec)' -o json | jq -r \
+  '.items[] | "\(.metadata.name) \(.spec.initContainers[0].command[2] | contains("cscli lapi status"))"'
 ```
 
 A chart upgrade that changes the registration command turns the workaround off
