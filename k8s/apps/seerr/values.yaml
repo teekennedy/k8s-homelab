@@ -33,7 +33,7 @@ apiUserProxy:
     # Its Python must match files/api-user-proxy/.python-version: uv never
     # downloads one.
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:6de501ac125aa750217800807c65e68debd84eb14e421661b8972b119ec144bf
+    tag: python3.15-alpine@sha256:d48e9926a1ed89cb9b50acfc1fbe94486e03fdbd12945cfb82d7355b8280346e
   # Namespaces whose pods may call it.
   allowedNamespaces:
     - jellyfin
@@ -69,7 +69,7 @@ seerr-chart:
   image:
     registry: ghcr.io
     repository: snapetech-org/seerrng
-    tag: v3.72.41@sha256:71fa3b75c131f3add7f3cfedfc1789bcb8d3aabfcce3874144820fafd4552077
+    tag: v3.72.42@sha256:0777786eea9db3501031c4ccdfd2d43f08fc6bcdb486a7216101d7d400b95c9d
 
   config:
     persistence:
