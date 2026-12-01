@@ -915,8 +915,9 @@ authelia:
               - https://romm.msng.to/api/oauth/openid
           # Seerr (k8s/apps/seerr), via SeerrNG's built-in OIDC (openid-client),
           # which sends PKCE (S256) and authenticates with client_secret_post.
-          # The redirect URI is the page sign-in started from: /login, or the
-          # linked-accounts page when a signed-in user links Authelia.
+          # The redirect URI is the login page, or the linked-accounts page when
+          # a signed-in user links Authelia. The classic and Lumen (/lumen)
+          # frontends each have their own.
           - client_id: seerr
             client_name: Seerr
             client_secret:
@@ -937,6 +938,9 @@ authelia:
             redirect_uris:
               - https://seerr.msng.to/login
               - https://seerr.msng.to/profile/settings/linked-accounts
+              - https://seerr.msng.to/me/account/linked-accounts
+              - https://seerr.msng.to/lumen/login
+              - https://seerr.msng.to/lumen/me/account/linked-accounts
         jwks:
           - key_id: RS256
             algorithm: RS256
