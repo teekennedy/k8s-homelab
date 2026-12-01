@@ -78,7 +78,7 @@
           "subdir": "grafana-builder"
         }
       },
-      "version": "61ade2cd52772e2c4562913f499eed6b035cafd2",
+      "version": "4f304726dfcde8355b14433f3579dd61dc5a6479",
       "sum": "FqEJAICz9T90PMJLW8i4HXazyWQPNzi68A8UauXa7GQ="
     },
     {
@@ -88,7 +88,7 @@
           "subdir": "mixin-utils"
         }
       },
-      "version": "61ade2cd52772e2c4562913f499eed6b035cafd2",
+      "version": "4f304726dfcde8355b14433f3579dd61dc5a6479",
       "sum": "pdZBifAdc1FjwhKRZIpSF/Hi2C9P9nsExGJxgxNHGRk="
     },
     {
@@ -118,8 +118,8 @@
           "subdir": ""
         }
       },
-      "version": "2002557eb82c0795cb03f01ba15245786f55c0db",
-      "sum": "5/6PAqtl7igOLOVtTT4Js330yHdaLNBKDfo7Ez+dk38="
+      "version": "c735e383a514c466e47b5d42ab0c60f50b630744",
+      "sum": "Y/OcqT/XvxyscXbgEJ+jigoNuHVFKAMM1qzyMCefNJY="
     },
     {
       "source": {
@@ -159,7 +159,7 @@
           "subdir": "jsonnet"
         }
       },
-      "version": "2c839654f88cefb8d298abb733f8938126c35c0e",
+      "version": "2d71b591fd2cf0701bc98dea093dcc854d2d4321",
       "sum": "AgdZqlnLA0lrZlTNKklYp3Lvbs1da0Vv9tD58JabRfU=",
       "name": "perses-operator"
     },
