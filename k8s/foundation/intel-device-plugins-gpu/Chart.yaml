@@ -1,7 +1,7 @@
 apiVersion: v2
 name: intel-device-plugins-gpu
 description: Intel GPU passthrough for kubernetes.
-version: 0.1.9
+version: 0.1.10
 appVersion: 0.37.1
 dependencies:
   - name: intel-device-plugins-operator

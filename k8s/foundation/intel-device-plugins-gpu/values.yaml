@@ -1,5 +1,11 @@
 # Source: https://github.com/intel/helm-charts/tree/main/charts/gpu-device-plugin
 intel-device-plugins-operator:
+  manager:
+    image:
+      # 0.37.2 doesn't update an existing DaemonSet's volumes, so the plugin
+      # finds no GPUs after an upgrade. Remove once the chart is >= 0.37.3.
+      # renovate: datasource=docker depName=intel/intel-deviceplugin-operator
+      tag: "0.37.3@sha256:101d61aa9573a451c4fb1274a4032f20eae95022f7a880ebaf947d7204d98f53"
   # The chart passes --leader-elect; a later flag overrides it. One replica,
   # so the lease only cost an etcd write every 2s. A rollout briefly runs
   # two copies; both just reconcile the same GpuDevicePlugin DaemonSet.
