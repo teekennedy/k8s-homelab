@@ -1,5 +1,18 @@
-{pkgs, ...}: {
-  # Set powersaving options
+# Power settings are listed explicitly. Don't use `powertop --auto-tune`: it
+# can't skip individual settings, and it overrides sysctls set elsewhere.
+{...}: {
+  # Let idle PCI devices suspend, except Ethernet (class 0x0200): a suspended
+  # NIC may not wake when its link returns. "bind" reapplies this after a driver
+  # loads, as drivers can change it. USB devices keep the kernel default, which
+  # only suspends hubs. USB Ethernet adapters therefore stay on.
+  services.udev.extraRules = ''
+    ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{class}!="0x0200*", ATTR{power/control}="auto"
+    ACTION=="add|bind", SUBSYSTEM=="pci", ATTR{class}=="0x0200*", ATTR{power/control}="on"
+  '';
+
+  # Wake disks to write back dirty pages every 15s instead of every 5s.
+  boot.kernel.sysctl."vm.dirty_writeback_centisecs" = 1500;
+
   systemd.services.power-tune = {
     description = "Power Management tunings";
     wantedBy = ["multi-user.target"];
@@ -8,9 +21,7 @@
     script = ''
       set -euo pipefail
 
-      ${pkgs.powertop}/bin/powertop --auto-tune
-
-      # Disable SATA ALPM - powertop enables min_power which adds latency on wake
+      # Disable SATA ALPM, which adds latency on wake
       for policy in /sys/class/scsi_host/host*/link_power_management_policy; do
         [ -f "$policy" ] && echo max_performance > "$policy"
       done
