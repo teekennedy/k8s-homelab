@@ -1,9 +1,9 @@
 apiVersion: v2
 name: kube-prometheus-stack
-version: 0.1.128
+version: 0.1.129
 dependencies:
   - name: kube-prometheus-stack
-    version: 94.4.2
+    version: 94.5.0
     repository: oci://ghcr.io/prometheus-community/charts
   - name: loki
     version: 7.7.0
