@@ -1060,7 +1060,7 @@ app-template:
         lldap:
           image:
             repository: ghcr.io/lldap/lldap
-            tag: "2026-12-04-alpine-rootless@sha256:a8f23b76bb3fe2c2857d87fd9f09786c74b7b8437105648041cf5a9a379b893f"
+            tag: "2026-12-04-alpine-rootless@sha256:b3053a01cf8da7246faec374cf9b4b222f539a997e43eb382c02ed4a76657a83"
             pullPolicy: IfNotPresent
           env:
             # debugging
