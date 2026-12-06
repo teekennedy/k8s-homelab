@@ -1,12 +1,12 @@
 dependencies:
 - name: authelia
   repository: https://charts.authelia.com
-  version: 0.11.22
+  version: 0.11.23
 - name: app-template
   repository: oci://ghcr.io/bjw-s-labs/helm
   version: 5.3.0
 - name: valkey-instance
   repository: file://../../charts/valkey-instance
   version: 0.1.0
-digest: sha256:0672a0daccf11ce03623039bbf8dc0a210ce22948e6daaf15200dc1bdb7d07e4
-generated: "2026-10-22T20:31:26.747549-06:00"
+digest: sha256:b82f2ca75d29d574c25e676fcdc7b7e1c1908c9020c60ac7696c30487a279f18
+generated: "2026-12-06T07:30:42.60460574Z"
