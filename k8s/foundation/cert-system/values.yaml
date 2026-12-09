@@ -16,7 +16,7 @@ hosts: []
 nfsMtlsCertSync:
   # Deliberately in values.yaml (not templates/nfs-mtls-cert-sync.yaml) so
   # that renovate can pick it up.
-  alpineImage: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+  alpineImage: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 trust-manager:
   app:
