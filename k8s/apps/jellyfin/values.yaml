@@ -8,7 +8,7 @@ qbittorrentPasswordHash:
     # Python must match files/qbittorrent-password-hash/.python-version.
     repository: ghcr.io/astral-sh/uv
     tag: python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
-  kubectlImage: alpine/kubectl:1.37.2@sha256:06c6e028a77b54849182acb93e77f91f6312db02c6232e053212add91309349a
+  kubectlImage: alpine/kubectl:1.37.3@sha256:b35b0e25edaaa9ca3c2d2bd08a19a26983d82dfb82ab9e287f3c9610d0b5eb3d
 
 # Static NFS volumes for the apps' own backups (templates/nas-backups.yaml),
 # each claimed as jellyfin-<name>-backups. Each app keeps only its latest
