@@ -5,7 +5,7 @@ psql:
 forgejoResources:
   # Deliberately in values.yaml (not templates/forgejo-resources.yaml) so
   # that renovate can pick it up.
-  image: ghcr.io/teekennedy/k8s-homelab:forgejo-resources-1.0.10@sha256:254d9d2001ecd9d1d179343e3307e29b3c22f8a1c9107b892432097206add92b
+  image: ghcr.io/teekennedy/k8s-homelab:forgejo-resources-1.0.11@sha256:27d14a563bb04295f2fe33ddc1c409db9636bc7e36eee0829cf8f78ef1864c22
   waitImage: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # Valkey replication set + Sentinel, from the valkey-instance library chart
