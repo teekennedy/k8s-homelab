@@ -33,7 +33,7 @@ apiUserProxy:
     # Its Python must match files/api-user-proxy/.python-version: uv never
     # downloads one.
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
+    tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
   # Namespaces whose pods may call it.
   allowedNamespaces:
     - jellyfin
