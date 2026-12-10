@@ -7,7 +7,7 @@ qbittorrentPasswordHash:
   image:
     # Python must match files/qbittorrent-password-hash/.python-version.
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
+    tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
   kubectlImage: alpine/kubectl:1.37.3@sha256:b35b0e25edaaa9ca3c2d2bd08a19a26983d82dfb82ab9e287f3c9610d0b5eb3d
 
 # Static NFS volumes for the apps' own backups (templates/nas-backups.yaml),
@@ -61,7 +61,7 @@ exporter:
     # fetch exporter.py's own dependencies. Its Python must match
     # files/jellyfin-exporter/.python-version: uv never downloads one.
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
+    tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
   # Same non-root uid/gid as the jellyfin container. The exporter only ever
   # writes to its own emptyDir.
   runAsUser: 1200
@@ -702,7 +702,7 @@ app-template:
           # Python must match files/arr-backup-settings/.python-version.
           image:
             repository: ghcr.io/astral-sh/uv
-            tag: python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
+            tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
           # uv builds the project's environment beside it, and /app is a
           # read-only ConfigMap mount, so run from a writable copy.
           command:
@@ -767,7 +767,7 @@ app-template:
           # Python must match files/jellyfin-backup/.python-version.
           image:
             repository: ghcr.io/astral-sh/uv
-            tag: python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
+            tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
           # uv builds the project's environment beside it, and /app is a
           # read-only ConfigMap mount, so run from a writable copy.
           command:
