@@ -6,13 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
+	"dagger/helmfile/internal/dagger"
+
 	"go.yaml.in/yaml/v4"
 )
+
+// pythonLintConfig is the optional per-chart file naming ConfigMaps that
+// LintPython ignores.
+const pythonLintConfig = "lint-python.yaml"
 
 // pythonProjectFiles must be mounted next to a Python ConfigMap's scripts, so
 // that uv builds the same environment the python module tests against.
@@ -33,13 +41,34 @@ var uvImage = regexp.MustCompile(`^ghcr\.io/astral-sh/uv:python(\d+\.\d+)-`)
 // ghcr.io/astral-sh/uv:pythonX.Y image whose X.Y matches .python-version, and
 // start with `uv run --frozen --no-python-downloads`. That way the pod runs on
 // the Python and locked dependencies the python module tested.
+//
+// ConfigMaps that a dependency chart ships, whose scripts this repo neither
+// tests nor can lock, are listed under skipConfigMaps in the chart directory's
+// lint-python.yaml:
+//
+//	skipConfigMaps:
+//	  - release-grafana-sidecar-reload # upstream script
+//
 // +check
 func (r *Release) LintPython(ctx context.Context) error {
+	var skip []string
+	cfgPath := path.Join(r.Path, pythonLintConfig)
+	exists, err := r.Source.Exists(ctx, cfgPath, dagger.DirectoryExistsOpts{ExpectedType: dagger.ExistsTypeRegularType})
+	if err != nil {
+		return fmt.Errorf("looking for %s: %w", cfgPath, err)
+	}
+	if exists {
+		cfg, err := r.Source.File(cfgPath).Contents(ctx)
+		if err != nil {
+			return fmt.Errorf("reading %s: %w", cfgPath, err)
+		}
+		skip = parseSkipConfigMaps(cfg)
+	}
 	contents, err := r.rendered().File("/rendered.yaml").Contents(ctx)
 	if err != nil {
 		return fmt.Errorf("helmfile template failed for %s (%s): %w", r.Path, r.Environment, withExecOutput(err))
 	}
-	problems, err := pythonRuntimeProblems([]byte(contents))
+	problems, err := pythonRuntimeProblems([]byte(contents), skip)
 	if err != nil {
 		return fmt.Errorf("reading rendered manifests for %s (%s): %w", r.Path, r.Environment, err)
 	}
@@ -107,9 +136,28 @@ type workload struct {
 	spec podSpec
 }
 
+// parseSkipConfigMaps parses the skipConfigMaps list of a lint-python.yaml.
+func parseSkipConfigMaps(cfg string) []string {
+	var names []string
+	for _, line := range strings.Split(cfg, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "- ") {
+			continue
+		}
+		name := strings.TrimPrefix(line, "- ")
+		if idx := strings.Index(name, "#"); idx >= 0 {
+			name = name[:idx]
+		}
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // pythonRuntimeProblems returns one line per container that runs a Python
-// ConfigMap in a way LintPython rejects.
-func pythonRuntimeProblems(rendered []byte) ([]string, error) {
+// ConfigMap in a way LintPython rejects. ConfigMaps named in skip are ignored.
+func pythonRuntimeProblems(rendered []byte, skip []string) ([]string, error) {
 	configMaps := map[string]map[string]string{}
 	var workloads []workload
 
@@ -136,6 +184,8 @@ func pythonRuntimeProblems(rendered []byte) ([]string, error) {
 			workloads = append(workloads, workload{name: name, spec: spec})
 		}
 	}
+
+	maps.DeleteFunc(configMaps, func(name string, _ map[string]string) bool { return slices.Contains(skip, name) })
 
 	var problems []string
 	for _, w := range workloads {

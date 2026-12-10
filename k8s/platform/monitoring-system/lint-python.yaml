@@ -1,0 +1,3 @@
+# Shipped by the Grafana subchart: the sidecar image runs it with its own Python.
+skipConfigMaps:
+  - monitoring-system-grafana-sidecar-reload

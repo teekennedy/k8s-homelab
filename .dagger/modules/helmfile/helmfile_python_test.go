@@ -109,7 +109,7 @@ func TestPythonRuntimeProblems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := pythonRuntimeProblems([]byte(tt.manifests))
+			got, err := pythonRuntimeProblems([]byte(tt.manifests), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -150,7 +150,7 @@ spec:
               configMap:
                 name: app
 `
-	got, err := pythonRuntimeProblems([]byte(manifests))
+	got, err := pythonRuntimeProblems([]byte(manifests), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,5 +164,16 @@ func TestMajorMinor(t *testing.T) {
 		if got := majorMinor(in); got != want {
 			t.Errorf("majorMinor(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestPythonRuntimeProblemsSkippedConfigMap(t *testing.T) {
+	manifests := pythonConfigMap + deployment("busybox", "[sh]", wholeVolume)
+	got, err := pythonRuntimeProblems([]byte(manifests), parseSkipConfigMaps("skipConfigMaps:\n  - app # upstream script\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("got problems for a skipped ConfigMap:\n%s", strings.Join(got, "\n"))
 	}
 }
