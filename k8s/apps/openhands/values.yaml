@@ -7,7 +7,7 @@ image:
   repository: ghcr.io/openhands/agent-canvas
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "1.51.0@sha256:e1867ef627d57a54c109d2b24d50578aea06c1c0f32c70672b8d1d4081e19943"
+  tag: "1.52.0@sha256:bcfcfed054286ca5b4e9ca201495e519fecb650d2d04a646392e027602864631"
 
 nameOverride: ""
 fullnameOverride: ""
