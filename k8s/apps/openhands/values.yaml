@@ -258,7 +258,7 @@ appServer:
   # the locked dependencies in files/app-server/uv.lock. Its Python must match
   # files/app-server/.python-version: uv never downloads one.
   # renovate: datasource=docker depName=ghcr.io/astral-sh/uv
-  image: ghcr.io/astral-sh/uv:python3.15-alpine@sha256:ab3e3944a479337f8ce4545ee36e8843b287a00062b305417c764efbc7c338e9
+  image: ghcr.io/astral-sh/uv:python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
   port: 8080
   # Sandbox webhooks only. A port of its own so the NetworkPolicy can admit
   # sandbox pods to it and to nothing else on this server.
