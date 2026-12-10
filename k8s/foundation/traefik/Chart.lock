@@ -1,6 +1,6 @@
 dependencies:
 - name: traefik
   repository: oci://ghcr.io/traefik/helm
-  version: 43.1.0
-digest: sha256:71caf19ae65fb06462ebb8a17304ecf499defa9894cb2d431e5f66a88b525619
-generated: "2026-12-04T23:27:51.614535333Z"
+  version: 43.2.0
+digest: sha256:6331ef441beb7b4fc3d41153347e1e5b8c537f20f09bf4e89044dd3a573d81e8
+generated: "2026-12-10T16:30:02.967436128Z"
