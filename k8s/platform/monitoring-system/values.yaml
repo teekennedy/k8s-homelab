@@ -455,7 +455,7 @@ kube-prometheus-stack:
         repository: prometheus/prometheus
         # No digest: the chart copies the tag into the Prometheus'
         # spec.version, which the operator parses as semver.
-        tag: v3.16.0-distroless
+        tag: v3.17.0-distroless
 
       # The operator only maintains an EndpointSlice for kubelet targets
       # (prometheusOperator.kubeletEndpointsEnabled is false), so discovery
