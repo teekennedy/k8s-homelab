@@ -446,8 +446,8 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 					WithFunction(
 						dag.Function("LintPython",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
-							WithDescription("Lints that Python ConfigMaps run as uv projects on their Python.\n\nAny container that mounts a ConfigMap carrying .py files must be able to see\n.python-version, pyproject.toml and uv.lock from it, run on a\nghcr.io/astral-sh/uv:pythonX.Y image whose X.Y matches .python-version, and\nstart with `uv run --frozen --no-python-downloads`. That way the pod runs on\nthe Python and locked dependencies the python module tested.").
-							WithSourceMap(dag.SourceMap("helmfile_python.go", 37, 1)).
+							WithDescription("Lints that Python ConfigMaps run as uv projects on their Python.\n\nAny container that mounts a ConfigMap carrying .py files must be able to see\n.python-version, pyproject.toml and uv.lock from it, run on a\nghcr.io/astral-sh/uv:pythonX.Y image whose X.Y matches .python-version, and\nstart with `uv run --frozen --no-python-downloads`. That way the pod runs on\nthe Python and locked dependencies the python module tested.\n\nConfigMaps that a dependency chart ships, whose scripts this repo neither\ntests nor can lock, are listed under skipConfigMaps in the chart directory's\nlint-python.yaml:\n\n\tskipConfigMaps:\n\t  - release-grafana-sidecar-reload # upstream script").
+							WithSourceMap(dag.SourceMap("helmfile_python.go", 53, 1)).
 							WithCheck()).
 					WithFunction(
 						dag.Function("Output",

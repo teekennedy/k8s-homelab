@@ -306,6 +306,13 @@ func (r *HelmfileRelease) Lint(ctx context.Context) error {
 // ghcr.io/astral-sh/uv:pythonX.Y image whose X.Y matches .python-version, and
 // start with `uv run --frozen --no-python-downloads`. That way the pod runs on
 // the Python and locked dependencies the python module tested.
+//
+// ConfigMaps that a dependency chart ships, whose scripts this repo neither
+// tests nor can lock, are listed under skipConfigMaps in the chart directory's
+// lint-python.yaml:
+//
+//	skipConfigMaps:
+//	  - release-grafana-sidecar-reload # upstream script
 func (r *HelmfileRelease) LintPython(ctx context.Context) error {
 	if r.lintPython != nil {
 		return nil
