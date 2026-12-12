@@ -1,0 +1,14 @@
+{{- /*
+The uv project in files/mam-seedbox/, without its tests.
+*/}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mam-seedbox
+  namespace: {{ .Release.Namespace }}
+data:
+  {{- range list "mam_seedbox.py" "pyproject.toml" "uv.lock" ".python-version" }}
+  {{ . }}: |-
+    {{- $.Files.Get (printf "files/mam-seedbox/%s" .) | nindent 4 }}
+  {{- end }}

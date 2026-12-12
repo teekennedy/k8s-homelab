@@ -22,6 +22,22 @@ After deploying the helm chart, you'll need to do some manual steps to setup use
   `kubectl -n jellyfin create secret generic jellyfin-backup-api-key --from-literal=JELLYFIN_API_KEY="$(pbpaste)"`
 - Set `InactiveSessionThreshold` to `60` minutes in Jellyfin's `/data/config/config.xml` (the setting cannot be edited via the UI). It defaults to `0`,
   which disables paused-session cleanup. This could lead to 'stuck' sessions that block reboot indefinitely.
+- To register the VPN's IP as a MAM dynamic seedbox IP, create an API session
+  in MAM under Preferences → Security with "Allow session to set dynamic seedbox"
+  enabled. Get the currently connected VPN server public IP address from the logs
+  of the `mam-seedbox` container in the downloader pod and set it as the initial
+  IP address for the session. Lock the session by IP, not ASN, since the latter
+  cannot be dynamically updated via the API. Add a label / note for the session
+  if you want, and submit. Then, add the session's `mam_id` to kubernetes:
+
+  `kubectl -n jellyfin create secret generic mam-seedbox-session --from-literal=mam_id="$(pbpaste)"`
+
+  The `mam-seedbox` container in the downloader pod picks it up within a few minutes, no restart needed.
+  It registers a new VPN IP as soon as it sees one and leaves rate limiting to MAM: a 429 or a network error
+  is retried at the next check, while other errors (such as a rejected session) are retried with exponential
+  backoff, up to 6 hours. MAM's `Retry-After` is always honoured. It keeps the current (possibly rotated)
+  `mam_id`, the last registered IP and the next allowed call time in `/config/mam-seedbox/state.json` on the
+  qbittorrent volume. Replacing the secret with a new `mam_id` starts over with the new session.
 
 ## Anime
 

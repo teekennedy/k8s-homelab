@@ -1,0 +1,14 @@
+[project]
+name = "mam-seedbox"
+version = "1.0.0"
+description = "Registers the VPN IP as the MyAnonamouse dynamic seedbox IP for the jellyfin chart"
+requires-python = ">=3.15"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

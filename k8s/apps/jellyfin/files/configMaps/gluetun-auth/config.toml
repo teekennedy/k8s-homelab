@@ -1,0 +1,5 @@
+# gluetun control server auth. Routes not listed here are denied.
+[[roles]]
+name = "mam-seedbox"
+routes = ["GET /v1/publicip/ip"]
+auth = "none"

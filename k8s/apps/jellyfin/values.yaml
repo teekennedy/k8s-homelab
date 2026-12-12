@@ -580,6 +580,9 @@ app-template:
             # DNS_KEEP_NAMESERVER: "on"
             SERVER_COUNTRIES: United States
             VPN_PORT_FORWARDING_UP_COMMAND: /bin/sh -c 'wget -O- --retry-connrefused --post-data "json={\"listen_port\":{{`{{PORTS}}`}}}" http://127.0.0.1:8080/api/v2/app/setPreferences 2>&1'
+            # Only mam-seedbox uses the control server, and only from inside
+            # the pod. Its route allow-list is files/configMaps/gluetun-auth.
+            HTTP_CONTROL_SERVER_ADDRESS: "127.0.0.1:8000"
           envFrom:
             # create secret with kubectl -n jellyfin create secret generic gluetun-wg-1
             # include value WIREGUARD_PRIVATE_KEY. All other wireguard-related values are not needed for protonvpn
@@ -615,6 +618,73 @@ app-template:
                   command: ["/gluetun-entrypoint", "healthcheck"]
                 periodSeconds: 15
                 timeoutSeconds: 10
+        # Registers the VPN exit IP as this account's dynamic seedbox IP on
+        # MyAnonamouse. See files/mam-seedbox/mam_seedbox.py.
+        mam-seedbox:
+          # Python must match files/mam-seedbox/.python-version.
+          image:
+            repository: ghcr.io/astral-sh/uv
+            tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
+          # uv builds the project's environment beside it, and /app is a
+          # read-only ConfigMap mount, so run from a writable copy.
+          command:
+            - sh
+            - -c
+            - |-
+              set -eu
+              cp -rL /app/. /project/
+              mkdir -p /project/tmp
+              cd /project
+              exec uv run --frozen --no-dev --no-cache --no-python-downloads --link-mode copy \
+                python mam_seedbox.py
+          env:
+            HOME: /project
+            TMPDIR: /project/tmp
+            PYTHONUNBUFFERED: "1"
+            # The pod isn't restarted when the ConfigMap changes, so the
+            # script exits when any of its files do.
+            WATCH_PATH: /app
+            HEARTBEAT_FILE: /project/heartbeat
+          # The script touches the heartbeat after every 5-minute check. The
+          # file lives on the emptyDir, so it stays fresh across container
+          # restarts and readiness, which gates qBittorrent's Service, only
+          # fails once the script has been stuck for 15 minutes.
+          probes:
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                exec:
+                  command: &mamHeartbeatFresh
+                    - sh
+                    - -c
+                    - test -n "$(find /project/heartbeat -mmin -15)"
+                initialDelaySeconds: 60
+                periodSeconds: 60
+                failureThreshold: 3
+                timeoutSeconds: 10
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                exec:
+                  command: *mamHeartbeatFresh
+                periodSeconds: 60
+                timeoutSeconds: 10
+          securityContext:
+            runAsUser: 1200
+            runAsGroup: 1200
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
         qbittorrent-metrics:
           image:
             repository: ghcr.io/martabal/qbittorrent-exporter
@@ -1195,6 +1265,47 @@ app-template:
             - path: /config
           qbittorrent:
             - path: /config
+          mam-seedbox:
+            - path: /config
+    # An IP-locked MAM API session, created out of band; see README.md.
+    # Optional so qBittorrent still starts without it, and mounted as a volume
+    # so a new session is picked up without a restart.
+    mam-seedbox-session:
+      type: custom
+      volumeSpec:
+        secret:
+          secretName: mam-seedbox-session
+          optional: true
+          # mam-seedbox runs as 1200 and the pod has no fsGroup.
+          defaultMode: 0444
+      advancedMounts:
+        downloader:
+          mam-seedbox:
+            - path: /secrets/mam-seedbox
+              readOnly: true
+    mam-seedbox:
+      type: configMap
+      name: mam-seedbox
+      advancedMounts:
+        downloader:
+          mam-seedbox:
+            - path: /app
+              readOnly: true
+    mam-seedbox-workdir:
+      type: emptyDir
+      advancedMounts:
+        downloader:
+          mam-seedbox:
+            - path: /project
+    gluetun-auth:
+      type: configMap
+      name: gluetun-auth
+      advancedMounts:
+        downloader:
+          gluetun:
+            - path: /gluetun/auth/config.toml
+              readOnly: true
+              subPath: config.toml
     qbittorrent-password-hash:
       type: secret
       name: jellyfin-qbittorrent-password-hash
