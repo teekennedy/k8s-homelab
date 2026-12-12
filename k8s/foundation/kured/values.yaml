@@ -20,7 +20,7 @@ kured:
     # node to make one reboot do something else, such as power off.
     rebootCommand: "/run/reboot-command"
     # Alerts kured should ignore.
-    alertFilterRegexp: "^(KubeVersionMismatch|LonghornBackupOrphaned|LonghornVolumeActualSpaceUsedWarning|LonghornNodeStorageWarning|LonghornDiskStorageWarning|CPUThrottlingHigh|ZFSScrubTooOld|JellyfinExporterDown|NixosRebootPendingTooLong|PrometheusTargetScrapeFailed|ResticBackupStale|ResticMaintenanceStale|ResticRepositoryUnreadable|WakeWordTrainerRunFailed|Watchdog)$"
+    alertFilterRegexp: "^(KubeVersionMismatch|LonghornBackupOrphaned|LonghornVolumeUnreclaimedSpace|LonghornNodeStorageWarning|LonghornDiskStorageWarning|CPUThrottlingHigh|ZFSScrubTooOld|JellyfinExporterDown|NixosRebootPendingTooLong|PrometheusTargetScrapeFailed|ResticBackupStale|ResticMaintenanceStale|ResticRepositoryUnreadable|WakeWordTrainerRunFailed|Watchdog)$"
     # Only firing alerts should block reboot
     alertFiringOnly: true
     # Give drain operation up to 30 minutes to complete (for Longhorn replica evacuation)
@@ -56,7 +56,7 @@ webhook:
   drainSilenceAlerts:
     - CNPGInstanceNotReady
     - LonghornVolumeStatusWarning
-    - LonghornVolumeActualSpaceUsedWarning
+    - LonghornVolumeUnreclaimedSpace
     - NodeSystemSaturation
     - NodeCPUHighUsage
     - LonghornInstanceManagerCPUUsageWarning

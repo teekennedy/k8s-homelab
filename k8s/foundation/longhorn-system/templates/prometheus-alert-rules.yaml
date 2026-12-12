@@ -19,18 +19,38 @@ spec:
   groups:
   - name: longhorn.rules
     rules:
-    - alert: LonghornVolumeActualSpaceUsedWarning
+    # Longhorn's actual size is expected to exceed what the filesystem uses,
+    # by up to (snapshot count + 1) times the data written between snapshots.
+    # This fires when freed blocks pin both over 1 GiB and over twice the data
+    # the filesystem holds. max by drops duplicate series, such as one
+    # kubelet series per node for a volume mounted on two nodes.
+    - alert: LonghornVolumeUnreclaimedSpace
       annotations:
-        description: The actual space used by Longhorn volume for the PVC {{`{{$labels.pvc}}`}} in the {{`{{$labels.pvc_namespace}}`}} namespace is at {{`{{$value | printf "%.f"}}`}}% capacity for
-          more than 5 minutes.
-        summary: The actual used space of Longhorn volume is over 90% of the capacity.
+        description: The Longhorn volume for the PVC {{`{{$labels.pvc}}`}} in the {{`{{$labels.pvc_namespace}}`}} namespace holds
+          {{`{{$value | humanize1024}}`}}B more than its filesystem uses, in snapshots or in blocks freed without a trim.
+        summary: Longhorn volume {{`{{$labels.pvc_namespace}}`}}/{{`{{$labels.pvc}}`}} holds over 1 GiB of space its filesystem has freed.
         custom_link_text: volume
         custom_link_url: https://{{ $externalHostname }}/#/volume/{{`{{$labels.volume}}`}}
-      expr: (longhorn_volume_actual_size_bytes / longhorn_volume_capacity_bytes) * 100 > 90
-      for: 5m
+      expr: |-
+        (
+          max by (volume, pvc_namespace, pvc) (longhorn_volume_actual_size_bytes)
+            - on (pvc_namespace, pvc) group_left
+          max by (pvc_namespace, pvc) (label_replace(label_replace(
+            kubelet_volume_stats_used_bytes, "pvc", "$1", "persistentvolumeclaim", "(.*)"),
+            "pvc_namespace", "$1", "namespace", "(.*)"))
+        ) > 1073741824
+        and on (pvc_namespace, pvc)
+        (
+          max by (volume, pvc_namespace, pvc) (longhorn_volume_actual_size_bytes)
+            / on (pvc_namespace, pvc) group_left
+          max by (pvc_namespace, pvc) (label_replace(label_replace(
+            kubelet_volume_stats_used_bytes, "pvc", "$1", "persistentvolumeclaim", "(.*)"),
+            "pvc_namespace", "$1", "namespace", "(.*)"))
+        ) > 2
+      for: 1h
       labels:
-        issue: The actual used space of Longhorn volume for PVC {{`{{$labels.pvc}}`}} in the {{`{{$labels.pvc_namespace}}`}} namespace is high.
-        severity: warning
+        issue: The Longhorn volume for PVC {{`{{$labels.pvc}}`}} in the {{`{{$labels.pvc_namespace}}`}} namespace holds a lot of freed space.
+        severity: info
     # longhorn_volume_robustness is one series per state (unknown, healthy,
     # degraded, faulted) set to 1 for the current one, not a single 0-3 gauge.
     - alert: LonghornVolumeStatusCritical
