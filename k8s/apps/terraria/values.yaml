@@ -109,7 +109,7 @@ app-template:
           # files/discord-bot/.python-version: uv never downloads one.
           image:
             repository: ghcr.io/astral-sh/uv
-            tag: python3.15-alpine@sha256:e73171fa18015d13901d19a8c9c34a016f30f7884888dd5010d4a653421f2768
+            tag: python3.15-alpine@sha256:e86c786ee5b4a5bd8ef9e1434a2b9557f339a18613c14f6a524eaa53357b40dc
             pullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
