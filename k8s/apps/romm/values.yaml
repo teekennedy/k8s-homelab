@@ -3,7 +3,7 @@
 image:
   repository: rommapp/romm
   pullPolicy: IfNotPresent
-  tag: "5.4.1@sha256:8677fb7b81b1d3db20b849e989a1dadc2a11159e51eb34a2acdcb01102274edf"
+  tag: "5.5.0@sha256:ae5c6e34f25e7ca7cfdd2aaf0d294572acde6940425f659a23b253a7e6363fe0"
 
 route:
   host: romm.msng.to
