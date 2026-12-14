@@ -5,7 +5,7 @@
 # a sandbox installs nothing at start. Released as
 # ghcr.io/teekennedy/k8s-homelab:openhands-sandbox-<version> by any conventional
 # commit that touches this directory; see README.md, "Sandbox image".
-FROM ghcr.io/openhands/agent-server:1.69.0-python@sha256:872f3c9a6ba1670934427041702447935aef0b21ff605d366adeedcee90060a0
+FROM ghcr.io/openhands/agent-server:1.70.0-python@sha256:73f1b5bfa5708fdf1f05af85fe183b5fe5e2737b4df809be2ba7c83678e31897
 
 
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
