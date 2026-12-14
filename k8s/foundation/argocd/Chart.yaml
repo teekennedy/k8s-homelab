@@ -1,9 +1,9 @@
 apiVersion: v2
 name: argocd
-version: 0.0.101
+version: 0.0.102
 dependencies:
   - name: argo-cd
-    version: 10.20.9
+    version: 10.20.10
     repository: oci://ghcr.io/argoproj/argo-helm
   - name: argocd-apps
     version: 2.0.10
