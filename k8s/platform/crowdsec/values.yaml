@@ -10,7 +10,7 @@ crowdsec:
   container_runtime: containerd
   image:
     repository: crowdsecurity/crowdsec
-    tag: v1.8.2-slim@sha256:aa9f6343424bd76f042e9c347fc13b37c2db86dcc763465c2e47744b2442a4c7
+    tag: v1.8.3-slim@sha256:63ad98d14390cf3f2613381d6e3f34f8753949a38426eaabc048a6c1cdd793a1
 
   config:
     config.yaml.local: |
