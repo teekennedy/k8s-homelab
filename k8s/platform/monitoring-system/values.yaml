@@ -913,7 +913,7 @@ alloy:
     repository: grafana/alloy
     # No digest: the chart copies the tag into the app.kubernetes.io/version
     # label, where "@" is invalid.
-    tag: v1.22.0
+    tag: v1.22.1
   controller:
     tolerations:
       - key: node-role.kubernetes.io/control-plane
