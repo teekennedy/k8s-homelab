@@ -11,7 +11,7 @@ FROM ghcr.io/openhands/agent-server:1.71.1-python@sha256:22b6e1edb2310c9eb188f88
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 ARG KUBECTL_VERSION=v1.37.4
 # renovate: datasource=npm depName=@agentclientprotocol/claude-agent-acp
-ARG CLAUDE_ADAPTER_VERSION=0.115.1
+ARG CLAUDE_ADAPTER_VERSION=0.116.0
 # renovate: datasource=github-releases depName=grafana/mcp-grafana
 ARG MCP_GRAFANA_VERSION=v2.6.0
 # Must match the engine (k8s/platform/dagger-engine/values.yaml), so Renovate
