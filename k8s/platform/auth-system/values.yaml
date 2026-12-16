@@ -199,7 +199,7 @@ oidcClientSecrets:
   # files/oidc-client-secrets/.python-version: uv never downloads one.
   image:
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:d69084eaf00435bab44a0d65d5a1caa9780ba8dcdfb30be68b2b269bb8f312fa
+    tag: python3.15-alpine@sha256:a2877d776c92573844e9f95af426d2d441b91d80f149ad920433ccf68f262bf0
     pullPolicy: IfNotPresent
   resources:
     limits:
