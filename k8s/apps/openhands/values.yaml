@@ -380,7 +380,7 @@ sandboxSpecs:
   # tag and adds kubectl, the dagger CLI, mcp-grafana and the Claude Code
   # adapter. Released by any conventional commit under files/sandbox; Renovate
   # bumps this tag.
-  image: ghcr.io/teekennedy/k8s-homelab:openhands-sandbox-0.2.65@sha256:1848dcd52ec6f0f43ef690331d7bccd1bdbae0c7c8511e814ad5fe9402ea1a50
+  image: ghcr.io/teekennedy/k8s-homelab:openhands-sandbox-0.2.66@sha256:7c13472b1651109178c89ad4e04f67c9a9c1a7573166212c5924122791b7390b
   specs:
     # Work on ops/k8s-homelab: reaches the model and the forge, nothing else.
     repo:
