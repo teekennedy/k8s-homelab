@@ -45,7 +45,7 @@ webhook:
   image:
     # Python must match files/kured-webhook/.python-version.
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:d69084eaf00435bab44a0d65d5a1caa9780ba8dcdfb30be68b2b269bb8f312fa
+    tag: python3.15-alpine@sha256:a2877d776c92573844e9f95af426d2d441b91d80f149ad920433ccf68f262bf0
   # Headless service (one DNS A record per Alertmanager pod), not the
   # load-balanced ClusterIP Service. Alertmanager's gossip cluster only
   # replicates silences and the notification log, not the alert set itself,
