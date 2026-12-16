@@ -19,7 +19,7 @@ valkeyInstance:
   name: valkey
   # Sentinel monitor name; must match `mastername` in the connection strings below.
   masterName: mymaster
-  image: valkey/valkey:9-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
+  image: valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
   exporterImage: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
   auth:
     # Created by the library, hex-encoded; referenced by
