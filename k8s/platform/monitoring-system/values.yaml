@@ -44,7 +44,7 @@ kube-prometheus-stack:
       image:
         registry: quay.io
         repository: kiwigrid/k8s-sidecar
-        tag: "2.14.7@sha256:2118cbf17b7d50ee948b66e0f38b3ccb867ea6293fa7142bf654cdf06faddd53"
+        tag: "2.15.0@sha256:86c1d2efd9a9d9283d560c3d77b854a61f7676617ab8fccbfd054983e1927255"
       dashboards:
         enabled: true
         searchNamespace: ALL
@@ -879,7 +879,7 @@ loki:
     image:
       registry: quay.io
       repository: kiwigrid/k8s-sidecar
-      tag: "2.14.7@sha256:2118cbf17b7d50ee948b66e0f38b3ccb867ea6293fa7142bf654cdf06faddd53"
+      tag: "2.15.0@sha256:86c1d2efd9a9d9283d560c3d77b854a61f7676617ab8fccbfd054983e1927255"
     resources:
       requests:
         cpu: 20m
