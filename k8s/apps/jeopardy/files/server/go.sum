@@ -1,0 +1,4 @@
+github.com/coder/websocket v1.8.16 h1:3u7G2/C4IF5ncN2CgWFzJDxi6r2YcAkrH4iuhW9Ufwo=
+github.com/coder/websocket v1.8.16/go.mod h1:slZlZ2RCpBuY7SoXP2ua+STdhFHqyi8S9HbNrP06H18=
+rsc.io/qr v0.2.0 h1:6vBLea5/NRMVTz8V66gipeLycZMl/+UlFmk8DvqQ6WY=
+rsc.io/qr v0.2.0/go.mod h1:IF+uZjkb9fqyeF/4tlBoynqmQxUoPfWEKh921coOuXs=

@@ -323,7 +323,7 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 							dag.TypeDef().WithObject("GoModules")).
 							WithDescription("Modules returns every Go module in the repo, keyed by path. Vendored\nmodules are skipped.").
 							WithSourceMap(dag.SourceMap("go.go", 47, 1)).
-							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The scripts, releases.json, devenv-ci.json and the invite service's web\nfiles are here because modules go:embed them; without them those modules\ndo not build.", SourceMap: dag.SourceMap("go.go", 54, 2), DefaultPath: "/", Ignore: []string{"*", "!**/*.go", "!**/go.mod", "!**/go.sum", "!.dagger/**/scripts/*.sh", "!.dagger/modules/release/releases.json", "!.dagger/modules/nix/devenv-ci.json", "!k8s/apps/invites/files/server/web/static/*", "!k8s/apps/invites/files/server/web/templates/*", "!.golangci.yaml"}})).
+							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The scripts, releases.json, devenv-ci.json and the invite and Jeopardy\nservices' web files are here because modules go:embed them; without them\nthose modules do not build.", SourceMap: dag.SourceMap("go.go", 54, 2), DefaultPath: "/", Ignore: []string{"*", "!**/*.go", "!**/go.mod", "!**/go.sum", "!.dagger/**/scripts/*.sh", "!.dagger/modules/release/releases.json", "!.dagger/modules/nix/devenv-ci.json", "!k8s/apps/invites/files/server/web/static/*", "!k8s/apps/invites/files/server/web/templates/*", "!k8s/apps/jeopardy/files/server/web/*.html", "!k8s/apps/jeopardy/files/server/web/static/**", "!.golangci.yaml"}})).
 					WithConstructor(
 						dag.Function("New",
 							dag.TypeDef().WithObject("Go")).

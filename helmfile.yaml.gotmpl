@@ -281,6 +281,13 @@ releases:
       - auth-system/auth-system
       - secret-system/secret-system
 
+  - name: jeopardy
+    inherit:
+      - template: apps
+    needs:
+      - auth-system/auth-system
+      - secret-system/secret-system
+
   - name: jellyfin
     inherit:
       - template: apps

@@ -1,0 +1,372 @@
+/* The TV: everything sized from the viewport so it fills any screen. */
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  cursor: none;
+}
+.start {
+  height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  cursor: pointer;
+}
+.start .hero {
+  font-size: 14vmin;
+  margin: 0;
+}
+.tv {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.tv-main {
+  min-height: 0;
+  position: relative;
+}
+
+/* Lobby */
+.lobby {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  padding: 3vh 4vw;
+}
+.title {
+  font-size: 12vmin;
+  margin: 0;
+}
+.join {
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  padding: 2.5vh 3vw;
+}
+.qr {
+  width: 22vh;
+  height: 22vh;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+.join-head {
+  font-size: 5vh;
+  text-transform: uppercase;
+  margin: 0;
+}
+.join-url {
+  font-size: 4.5vh;
+  font-weight: 700;
+  color: var(--gold);
+  margin: 0.5vh 0;
+}
+.lobby-teams {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5vw;
+  font-size: 2.4vh;
+}
+.lobby-team {
+  min-width: 14vw;
+}
+.lobby-team-name {
+  font-size: 3.4vh;
+  text-transform: uppercase;
+  margin-bottom: 0.5vh;
+}
+
+/* Board */
+.tv-board {
+  height: 100%;
+  font-size: 2.2vw;
+  --gap: 0.5vmin;
+}
+.tv-board .cat {
+  font-size: 2.6vw;
+}
+.tv-board .value {
+  font-size: 5.5vw;
+}
+
+/* Clue */
+.clue-screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 3vh 5vw 2vh;
+  background: radial-gradient(circle at 50% 40%, #1a22ff, var(--blue) 55%, #0408a8);
+  box-shadow: inset 0 0 0 0.8vmin transparent;
+  transition: box-shadow 0.15s;
+}
+/* The show lights the sides of the board when buzzing opens. */
+.clue-screen.lit {
+  box-shadow:
+    inset 0.9vw 0 0 #fff,
+    inset -0.9vw 0 0 #fff,
+    inset 0 0 6vw #fff6;
+}
+.clue-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 4vh;
+  text-transform: uppercase;
+  text-shadow: var(--shadow);
+}
+.prompt {
+  text-align: center;
+  font-size: 4.5vh;
+  margin: 1vh 0 0;
+}
+.clue-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+}
+.clue-text {
+  text-align: center;
+  margin: 0;
+  max-width: 85vw;
+}
+.clue-text.size-l {
+  font-size: 7vh;
+}
+.clue-text.size-m {
+  font-size: 5.5vh;
+}
+.clue-text.size-s {
+  font-size: 4.2vh;
+}
+.clue-text.with-media {
+  font-size: 4vh;
+}
+.clue-media {
+  max-width: 85vw;
+  max-height: 55vh;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: 0.5vh;
+  box-shadow: 0 0 3vh #0009;
+}
+.example-count {
+  text-align: center;
+  font-size: 2.6vh;
+  opacity: 0.8;
+}
+.timer {
+  height: 1.2vh;
+  background: #0006;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 1vh 0;
+}
+.timer div {
+  height: 100%;
+  background: #fff;
+  transition: width 0.1s linear;
+}
+.final-timer div {
+  background: var(--gold);
+}
+.clue-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+  min-height: 9vh;
+}
+.answering {
+  background: var(--gold);
+  color: #1a1400;
+  padding: 0.5vh 3vw;
+  border-radius: 0.6vh;
+  font-size: 5.5vh;
+  text-transform: uppercase;
+  animation: pop 0.25s ease-out;
+}
+.answering.settling {
+  background: #fff3;
+  color: #fff;
+}
+@keyframes pop {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+.timesup {
+  font-size: 5vh;
+  text-transform: uppercase;
+  color: var(--red);
+  text-shadow: var(--shadow);
+}
+.queue {
+  font-size: 2.6vh;
+  opacity: 0.85;
+}
+.judged {
+  display: flex;
+  gap: 1vw;
+  font-size: 2.4vh;
+}
+.judged .pill {
+  font-size: 2.2vh;
+}
+.tv-answer {
+  background: #000a;
+  padding: 1vh 2vw;
+  border-radius: 0.6vh;
+  font-size: 4.5vh;
+  animation: pop 0.3s ease-out;
+}
+
+/* Daily Double and Final Jeopardy splash screens */
+.dd-intro {
+  height: 100%;
+  background: #000;
+  display: grid;
+  place-items: center;
+}
+.dd-intro video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dd-splash {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(circle, #1a22ff, var(--blue-night));
+}
+.dd-word {
+  font-size: 20vmin;
+  line-height: 0.95;
+  margin: 0;
+  color: var(--gold);
+  animation: dd-spin 0.9s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+@keyframes dd-spin {
+  from {
+    transform: scale(0.05) rotate(-720deg);
+  }
+}
+.dd-cat,
+.final-cat {
+  font-size: 7vh;
+  text-transform: uppercase;
+  text-shadow: var(--shadow);
+  margin: 2vh 0 0;
+}
+.final-cat {
+  font-size: 10vh;
+}
+.final-small {
+  font-size: 6vh;
+  margin: 0;
+}
+.dd-team {
+  font-size: 4vh;
+  font-weight: 700;
+}
+.final-reveal {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  padding: 3vh 6vw;
+}
+.final-team {
+  font-size: 6vh;
+  text-transform: uppercase;
+}
+.final-drawing {
+  max-height: 55vh;
+  width: auto;
+  max-width: 88vw;
+}
+.final-result {
+  display: flex;
+  gap: 2vw;
+  font-size: 6vh;
+  align-items: baseline;
+}
+.final-result.correct .board-font {
+  color: var(--green);
+}
+.final-result.incorrect .board-font {
+  color: var(--red);
+}
+
+/* Results */
+.results {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5vh;
+}
+.result-row {
+  display: flex;
+  gap: 2vw;
+  align-items: center;
+  width: min(70vw, 60rem);
+  font-size: 5vh;
+  background: #0006;
+  padding: 1vh 2vw;
+  border-radius: 1vh;
+}
+.result-row.winner {
+  outline: 0.5vh solid var(--gold);
+  font-size: 6.5vh;
+}
+.result-row .place {
+  width: 3vw;
+}
+
+/* Score bar: one podium per team, like the contestants' lecterns. */
+.scorebar {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 0.6vw;
+  padding: 0.8vh 0.8vw;
+  background: linear-gradient(#2b1a07, #120a02);
+  border-top: 0.4vh solid var(--gold-deep);
+}
+.podium {
+  background: linear-gradient(#0b13d6, #030a8c);
+  border-radius: 0.6vh;
+  padding: 0.6vh 0.5vw;
+  text-align: center;
+  border: 0.35vh solid transparent;
+  min-width: 0;
+}
+.podium.on {
+  border-color: #fff;
+  box-shadow: 0 0 2vh #fff8;
+}
+.podium-score {
+  font-size: 4.5vh;
+  line-height: 1.1;
+}
+.podium-name {
+  font-size: 2.6vh;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

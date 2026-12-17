@@ -188,6 +188,7 @@ oidcClientSecrets:
     forgejo: forgejo/forgejo-oidc-authelia
     homepage: homepage/homepage-oauth2-proxy-secrets
     invites: invites/invites-oidc-authelia
+    jeopardy: jeopardy/jeopardy-oauth2-proxy-secrets
     oauth2-proxy-internal: syncthing/syncthing-oauth2-proxy-secrets
     copyparty: copyparty/copyparty-oauth2-proxy-secrets
     freshrss: freshrss/freshrss-oidc-authelia
@@ -535,6 +536,15 @@ authelia:
                 subject: "group:full-admin"
               - policy: one_factor
                 subject: "group:seerr-users"
+          # Jeopardy's presenter console (k8s/apps/jeopardy). Contestants and
+          # the TV never sign in.
+          jeopardy:
+            default_policy: deny
+            rules:
+              - policy: two_factor
+                subject: "group:full-admin"
+              - policy: one_factor
+                subject: "group:jeopardy-admins"
           # Wake word trainer (k8s/apps/wake-word-trainer). Reviewers relabel
           # and discard recorded room audio and can start a training run.
           wake-word-trainer:
@@ -613,6 +623,28 @@ authelia:
               - code
             redirect_uris:
               - https://openhands.msng.to/oauth2/callback
+          # Jeopardy's presenter console, fronted by oauth2-proxy in
+          # reverse-proxy mode.
+          - client_id: jeopardy
+            client_name: Jeopardy
+            consent_mode: implicit
+            client_secret:
+              path: /secrets/authelia-oidc-client-secrets/jeopardy
+            token_endpoint_auth_method: client_secret_post
+            authorization_policy: jeopardy
+            require_pkce: true
+            pkce_challenge_method: S256
+            scopes:
+              - openid
+              - profile
+              - email
+              - groups
+            grant_types:
+              - authorization_code
+            response_types:
+              - code
+            redirect_uris:
+              - https://jeopardy.msng.to/oauth2/callback
           # The wake word trainer's review UI, fronted by oauth2-proxy in
           # reverse-proxy mode; the device's capture upload skips it.
           - client_id: wake-word-trainer
@@ -1023,6 +1055,8 @@ authelia:
             path: homepage
           - key: invites
             path: invites
+          - key: jeopardy
+            path: jeopardy
           - key: longhorn
             path: longhorn
           - key: openhands

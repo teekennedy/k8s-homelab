@@ -66,6 +66,17 @@
       }
     ]
   },
+  "jeopardy": {
+    "directory": "k8s/apps/jeopardy/files/server",
+    "config": "cliff.toml",
+    "artifacts": [
+      {
+        "prefix": "jeopardy",
+        "title": "Jeopardy",
+        "description": "A Jeopardy game for parties: phones as buzzers, a TV board and a presenter console."
+      }
+    ]
+  },
   "openhands-sandbox": {
     "directory": "k8s/apps/openhands/files/sandbox",
     "config": "cliff.toml",

@@ -1,0 +1,122 @@
+# Jeopardy for parties: contestants' phones are the buzzers, a TV shows the
+# board, and presenters run the game behind SSO. See README.md.
+
+image:
+  # Built from files/server and released as jeopardy-<version>.
+  repository: ghcr.io/teekennedy/k8s-homelab
+  tag: jeopardy-0.1.0
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+# The one hostname. LAN only: guests join the Wi-Fi to play.
+host: jeopardy.msng.to
+gateway:
+  name: traefik-gateway
+  namespace: kube-system
+  sectionName: websecure
+
+service:
+  # Contestants, the TV, media and the join QR code. No login.
+  port: 8080
+  # The presenter console and its API. Trusts oauth2-proxy's identity
+  # headers, so only oauth2-proxy can reach it (see the NetworkPolicy).
+  adminPort: 8081
+
+# Largest media upload (image, video or sound), in MiB.
+maxUploadMb: 500
+
+traefikNamespace: kube-system
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  runAsGroup: 65534
+  fsGroup: 65534
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+persistence:
+  # The game (board, teams, scores) as state.json, and uploaded media.
+  data:
+    size: 10Gi
+    storageClass: longhorn
+    labels:
+      recurring-job.longhorn.io/source: "enabled"
+      recurring-job-group.longhorn.io/backup: "enabled"
+
+# --- SSO for presenters -------------------------------------------------------
+oauth2ProxyInstance:
+  # Must equal the Authelia client_id and the auth-system
+  # oidcClientSecrets.clients key.
+  clientId: jeopardy
+  # Must equal oauth2-proxy.config.existingSecret.
+  secretName: jeopardy-oauth2-proxy-secrets
+  labelsTemplate: jeopardy.labels
+
+oauth2-proxy:
+  image:
+    registry: quay.io
+    repository: oauth2-proxy/oauth2-proxy
+    tag: "v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
+  fullnameOverride: jeopardy-auth
+  config:
+    existingSecret: jeopardy-oauth2-proxy-secrets
+    configFile: |-
+      provider = "oidc"
+      oidc_issuer_url = "https://authelia.msng.to"
+      redirect_url = "https://jeopardy.msng.to/oauth2/callback"
+      cookie_domains = ["jeopardy.msng.to"]
+      cookie_name = "_oauth2_proxy_jeopardy"
+      cookie_expire = "168h"
+      cookie_secure = true
+      cookie_httponly = true
+      # lax: a cross-site form cannot POST to the presenter API with the cookie.
+      cookie_samesite = "lax"
+      whitelist_domains = ["jeopardy.msng.to"]
+      email_domains = ["*"]
+      reverse_proxy = true
+      code_challenge_method = "S256"
+      scope = "openid profile email groups"
+      real_client_ip_header = "X-Real-Ip"
+      skip_provider_button = true
+      allowed_groups = ["jeopardy-admins", "full-admin"]
+      # The server names presenters by X-Forwarded-Preferred-Username.
+      pass_user_headers = true
+      upstreams = ["http://jeopardy.jeopardy.svc.cluster.local:8081/"]
+      trusted_proxy_ips = ["10.42.0.0/16"]
+
+  replicaCount: 1
+
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+  service:
+    portNumber: 80
+
+  ingress:
+    enabled: false
+  # The chart's own HTTPRoute (templates/httproute.yaml) splits the hostname
+  # between oauth2-proxy and the public listener.
+  gatewayApi:
+    enabled: false

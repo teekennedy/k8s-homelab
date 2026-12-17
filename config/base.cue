@@ -57,6 +57,7 @@ _productionApps: {
 			"homepage":          true
 			"invites":           true
 			"jellyfin":          true
+			"jeopardy":          true
 			"joplin":            true
 			"openhands":         true
 			"redteam":           true
