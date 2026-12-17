@@ -12,7 +12,7 @@ rollPage:
     # Python with no third-party packages: server.py only uses the standard
     # library. Its Python must match files/roll-page/.python-version.
     repository: ghcr.io/astral-sh/uv
-    tag: python3.15-alpine@sha256:a2877d776c92573844e9f95af426d2d441b91d80f149ad920433ccf68f262bf0
+    tag: python3.15-alpine@sha256:a35be57a1de9f9da8e1bfa297c227b3a9b936d94325b1d865a95390b5c3c4dd1
   port: 8080
   romm:
     # In-cluster API address, used by the server.
