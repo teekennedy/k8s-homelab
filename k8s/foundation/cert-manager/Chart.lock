@@ -1,6 +1,6 @@
 dependencies:
 - name: cert-manager
   repository: oci://quay.io/jetstack/charts
-  version: v1.21.3
-digest: sha256:b83d59aeaf4e1d1e8097da6cc92fdd4358b807ceaa8c34d2c4de8e7afd5454e2
-generated: "2026-10-23T21:25:56.720917439Z"
+  version: v1.21.4
+digest: sha256:fd9208d301b6b6a78a54b3c89c525ca5b293fd540fc0a362988bcdfcf962457f
+generated: "2026-12-17T16:28:12.482893574Z"
