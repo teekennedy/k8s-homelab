@@ -202,6 +202,10 @@ releases:
   - name: auth-system
     inherit:
       - template: platform
+    # The authelia chart's values.schema.json $refs
+    # https://charts.authelia.com/definitions.json, which Helm 4.3.3
+    # refuses to fetch, failing every render.
+    skipSchemaValidation: true
     needs:
       - cert-system/cert-bundles
       - cert-system/cert-system
