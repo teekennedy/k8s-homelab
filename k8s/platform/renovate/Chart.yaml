@@ -1,7 +1,7 @@
 apiVersion: v2
 name: renovate
-version: 0.1.384
+version: 0.1.385
 dependencies:
   - name: renovate
-    version: 47.38.0
+    version: 47.38.1
     repository: oci://ghcr.io/renovatebot/charts
