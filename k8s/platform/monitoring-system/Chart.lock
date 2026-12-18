@@ -1,7 +1,7 @@
 dependencies:
 - name: kube-prometheus-stack
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 96.8.1
+  version: 96.8.2
 - name: loki
   repository: oci://ghcr.io/grafana/helm-charts
   version: 7.7.0
@@ -17,5 +17,5 @@ dependencies:
 - name: opentelemetry-collector
   repository: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts
   version: 0.185.0
-digest: sha256:69ad3ec5ac2890f34e76b5e59e883dba4a4a36c628448ae8e97aa0bcd219210c
-generated: "2026-12-18T12:27:30.980637581Z"
+digest: sha256:30532be2e5d5165a2a19ecddb6bceb118835fb8cf46060aa406ba7c25e737646
+generated: "2026-12-18T23:26:39.188080653Z"
