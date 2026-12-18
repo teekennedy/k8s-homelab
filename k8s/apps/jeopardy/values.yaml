@@ -4,7 +4,7 @@
 image:
   # Built from files/server and released as jeopardy-<version>.
   repository: ghcr.io/teekennedy/k8s-homelab
-  tag: jeopardy-0.1.0
+  tag: jeopardy-0.1.0@sha256:c2d33512d8aeca2891fc1f4b7abd0a538463b83134b0e47bc47c113e811b268e
   pullPolicy: IfNotPresent
 
 nameOverride: ""
