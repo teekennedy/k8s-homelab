@@ -1,9 +1,9 @@
 dependencies:
 - name: forgejo
   repository: oci://code.forgejo.org/forgejo-helm
-  version: 17.3.4
+  version: 17.3.5
 - name: valkey-instance
   repository: file://../../charts/valkey-instance
   version: 0.1.0
-digest: sha256:aec472c9a22a32a40edeb02eb3bd79e16b172c2a01857f23e5dd4a7897e29461
-generated: "2026-12-11T06:28:25.374717107Z"
+digest: sha256:b36a4ca4e226dba51280cd572945546ebc78e26eaa5e9318b91f51d924b1d79e
+generated: "2026-12-18T22:26:41.235596572Z"
