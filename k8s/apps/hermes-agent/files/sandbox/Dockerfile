@@ -2,7 +2,7 @@
 # the handful of tools an assistant's scripts reach for. Released as
 # ghcr.io/teekennedy/k8s-homelab:hermes-sandbox-<version> by any conventional
 # commit that touches this directory; see README.md, "Sandbox image".
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 
 # bash, tar and python3 are what Hermes' ssh backend itself requires; the rest
 # is for the agent. Node, ffmpeg and numpy cover rendering and encoding media
