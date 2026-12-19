@@ -5,7 +5,7 @@
 image:
   # Built from files/image and released as wake-word-trainer-<version>.
   repository: ghcr.io/teekennedy/k8s-homelab
-  tag: wake-word-trainer-0.1.19@sha256:41e828333368badf7f094be18ffc3f7192fb8feae5f0cddfb95997b3a9a1c0a2
+  tag: wake-word-trainer-0.1.20@sha256:377bf9e2caf66d6dc5177e19de80ce56432ae3583b96c41b6cffca1ddf936fe6
   pullPolicy: IfNotPresent
 
 nameOverride: ""
