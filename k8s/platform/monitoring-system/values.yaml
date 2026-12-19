@@ -294,7 +294,7 @@ kube-prometheus-stack:
           registry: docker.io
           repository: alpine/kubectl
           # renovate: datasource=docker depName=alpine/kubectl
-          tag: "1.37.3@sha256:b35b0e25edaaa9ca3c2d2bd08a19a26983d82dfb82ab9e287f3c9610d0b5eb3d"
+          tag: "1.37.4@sha256:136244cac5bf940974aaf48ff41e9a97337d1c48414609a0bdabad914f483fba"
       resources:
         requests:
           cpu: 20m
@@ -733,7 +733,7 @@ gitSync:
   tokenSecretName: grafana-forgejo-user
   image: &curlImage
     repository: alpine/curl
-    tag: "8.22.0@sha256:f05779b04a6f3c6f228c67118786f5c80d4c4922dd79b0b24c92dc10a74f594f"
+    tag: "8.23.0@sha256:8692f68b4ecf2fdbf2b07cf17ba114702cfdceb1b374c9973ca8f0e6ced13d37"
 
 # Read-only Grafana identity for the OpenHands sandboxes (k8s/apps/openhands),
 # minted by templates/grafana-openhands-token.yaml. The Secret it writes is
