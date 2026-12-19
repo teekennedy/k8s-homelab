@@ -10,12 +10,14 @@ image:
 nameOverride: ""
 fullnameOverride: ""
 
-# The one hostname. LAN only: guests join the Wi-Fi to play.
+# The one hostname. Public, so guests can play over mobile data too.
 host: jeopardy.msng.to
+# Selects the public entrypoint. Consumed by external-dns, not by the router.
+entrypoint: wspublic
 gateway:
   name: traefik-gateway
   namespace: kube-system
-  sectionName: websecure
+  sectionName: websecurepublic
 
 service:
   # Contestants, the TV, media and the join QR code. No login.

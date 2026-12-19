@@ -1,8 +1,7 @@
 # Jeopardy
 
-A Jeopardy game for parties, at <https://jeopardy.msng.to> on the LAN. Guests
-join the Wi-Fi, scan the QR code on the TV, pick a name and a team, and their
-phone becomes the buzzer. Presenters run the game from `/presenter`.
+A Jeopardy game for parties, at <https://jeopardy.msng.to>. Guests scan the QR
+code on the TV, pick a name and a team, and their phone becomes the buzzer. Presenters run the game from `/presenter`.
 
 | Page | Who | Login |
 |---|---|---|
@@ -18,7 +17,8 @@ response, a hidden category or a Daily Double location before it is shown.
 
 ## Exposure
 
-One HTTPRoute on the internal gateway (`websecure`) splits the hostname by path:
+One HTTPRoute on the public gateway listener (`websecurepublic`) splits the
+hostname by path:
 
 - `/presenter` and `/oauth2` go to a dedicated oauth2-proxy, which forwards to
   the server's **admin listener** (8081) with the presenter's identity headers.
@@ -29,10 +29,9 @@ The NetworkPolicy admits only this release's oauth2-proxy to 8081, because the
 admin listener trusts `X-Forwarded-Preferred-Username`. The server makes no
 outbound connections.
 
-Phones must resolve `jeopardy.msng.to` through the LAN's DNS and reach the
-internal VIP. Phones using Private DNS, DNS over HTTPS or iCloud Private Relay
-may not, so turn those off, or use the guest network only if it can reach
-10.69.80.100.
+The hostname is public, so phones on mobile data can play. On the Wi-Fi,
+external-dns-public-internal resolves it to the public VIP (10.69.80.120)
+directly.
 
 ## Buzzing
 

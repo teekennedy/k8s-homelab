@@ -1,13 +1,15 @@
 ---
 # One hostname, split by path: the presenter console goes through
 # oauth2-proxy, everything contestants and the TV use goes straight to the
-# public listener, which has no presenter routes. No entrypoint annotation:
-# external-dns-internal publishes the record on the LAN.
+# server's public listener, which has no presenter routes.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: {{ include "jeopardy.fullname" . }}
   namespace: {{ .Release.Namespace }}
+  annotations:
+    # external-dns selector; not read by the router.
+    traefik.ingress.kubernetes.io/router.entrypoints: {{ .Values.entrypoint }}
   labels:
     {{- include "jeopardy.labels" . | nindent 4 }}
 spec:

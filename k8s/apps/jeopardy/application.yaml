@@ -31,10 +31,11 @@ spec:
     plugin:
       name: helmfile
   syncPolicy:
-    # LAN only: the internal gateway, never wspublic.
+    # Opts the namespace into public exposure; without it the HTTPRoute is not
+    # admitted by the gateway.
     managedNamespaceMetadata:
       labels:
-        internal-gateway-access: "true"
+        external-gateway-access: "true"
     automated:
       prune: true
     retry:
