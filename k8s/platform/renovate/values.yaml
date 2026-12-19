@@ -1,13 +1,13 @@
 gpgBootstrap:
   # Deliberately in values.yaml (not templates/gpg-bootstrap-job.yaml) so that
   # renovate can pick it up.
-  image: alpine/kubectl:1.37.3@sha256:b35b0e25edaaa9ca3c2d2bd08a19a26983d82dfb82ab9e287f3c9610d0b5eb3d
+  image: alpine/kubectl:1.37.4@sha256:136244cac5bf940974aaf48ff41e9a97337d1c48414609a0bdabad914f483fba
 
 renovate:
   image:
     registry: ghcr.io
     repository: renovatebot/renovate
-    tag: 45.43.3@sha256:fab392de1c58826eb735364d15ca774e17073e8e67ad0a850bda470b04af0bc9
+    tag: 45.43.4@sha256:59e1d4f08c0251abda959ba70ccd9142e2d88fbc72b7c7d0ee065ec8373322c7
   cronjob:
     # Hourly, at a static random offset (22m). A run takes a few minutes; a
     # ticked Dependency Dashboard box or a new release waits at most an hour.
