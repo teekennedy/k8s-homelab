@@ -74,7 +74,7 @@ RUN set -eux; \
     UV_PROJECT_ENVIRONMENT=/opt/service uv sync --frozen --no-dev --no-editable \
       --extra whisper --python 3.12 --compile-bytecode
 
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 
 # The pipeline shells out to curl (step 1) and ffmpeg/ffprobe (step 3).
 RUN set -eux; \
