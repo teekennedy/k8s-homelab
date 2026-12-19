@@ -72,7 +72,7 @@ signal:
 sandbox:
   # Built from files/sandbox and released as hermes-sandbox-<version>.
   # Renovate bumps the tag and pins its digest.
-  image: ghcr.io/teekennedy/k8s-homelab:hermes-sandbox-0.1.3@sha256:49e61d25ba9dbf7e4473444f16b56959223187878638a0c1b6411f9b6812251c
+  image: ghcr.io/teekennedy/k8s-homelab:hermes-sandbox-0.1.4@sha256:559886655ab23b3b2231bcca3343c693a6f41a6de211f7d47d6f914aaf8487ca
   pullPolicy: IfNotPresent
   port: 2222
   resources:
@@ -94,7 +94,7 @@ relay:
   enabled: true
   # Built from files/relay and released as hermes-relay-<version>.
   # Renovate bumps the tag and pins its digest.
-  image: ghcr.io/teekennedy/k8s-homelab:hermes-relay-0.1.2@sha256:e0edeb3b65ba8da61ade32ea433336218efa4432eddf64db509027d9d987b432
+  image: ghcr.io/teekennedy/k8s-homelab:hermes-relay-0.1.3@sha256:e7704fbb91b561758ab85091ca68a5b815487960615c7ad4f0d8beb255410982
   pullPolicy: IfNotPresent
   host: hermes-relay.msng.to
   # Created by hand, optional: APNs keys and other relay settings.
