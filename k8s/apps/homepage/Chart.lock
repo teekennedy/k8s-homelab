@@ -1,6 +1,6 @@
 dependencies:
 - name: homepage
   repository: oci://ghcr.io/m0nsterrr/helm-charts
-  version: 5.11.2
-digest: sha256:57caa7b9511cd6b37d1ecf1b86d3cd8e16d60fcef6d544b4a36a0db1f3c9337c
-generated: "2026-12-03T21:26:19.104951165Z"
+  version: 5.12.0
+digest: sha256:381d5cc1c17fdda88893ec982b5417e75f2da9f3b5a05c4d82413dd7919b62e4
+generated: "2026-12-20T18:26:10.20104063Z"
