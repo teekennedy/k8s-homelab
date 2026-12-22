@@ -28,7 +28,7 @@
           "subdir": "grafana-mixin"
         }
       },
-      "version": "f8757f2fce0eb6d93823972ddac1b90816bb878c",
+      "version": "c5e6f3a00acb53073e3eae4a2ec91deed2ebe57d",
       "sum": "sRjOJwJhhkCDmMQls7clo/csVix/b47W+Wc3YCzn64Y="
     },
     {
@@ -232,7 +232,7 @@
           "subdir": "documentation/prometheus-mixin"
         }
       },
-      "version": "58a93a37ca7ff380afce331c7b3461fe3da8ef9e",
+      "version": "13da215fbfc1a7e91b0db3af9e62559aa7d31deb",
       "sum": "bMocZc/Zny3UED/wBSuyitcBLD8bKsrTGyuLHH5gDbw=",
       "name": "prometheus"
     },
