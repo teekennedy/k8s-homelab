@@ -28,7 +28,7 @@
           "subdir": "grafana-mixin"
         }
       },
-      "version": "4b224b173ef498e7a3d3fd83a0402ef6d309bb32",
+      "version": "f8757f2fce0eb6d93823972ddac1b90816bb878c",
       "sum": "sRjOJwJhhkCDmMQls7clo/csVix/b47W+Wc3YCzn64Y="
     },
     {
@@ -78,7 +78,7 @@
           "subdir": "grafana-builder"
         }
       },
-      "version": "fa47bf428e632b4cfec881bb5ea0c53995505fad",
+      "version": "1fef4956782df8a460cdc2057eb81b47666b736d",
       "sum": "FqEJAICz9T90PMJLW8i4HXazyWQPNzi68A8UauXa7GQ="
     },
     {
@@ -88,7 +88,7 @@
           "subdir": "mixin-utils"
         }
       },
-      "version": "fa47bf428e632b4cfec881bb5ea0c53995505fad",
+      "version": "1fef4956782df8a460cdc2057eb81b47666b736d",
       "sum": "pdZBifAdc1FjwhKRZIpSF/Hi2C9P9nsExGJxgxNHGRk="
     },
     {
@@ -232,7 +232,7 @@
           "subdir": "documentation/prometheus-mixin"
         }
       },
-      "version": "1eaafd77dd4d30929f079f7313cd52d01a7a805a",
+      "version": "58a93a37ca7ff380afce331c7b3461fe3da8ef9e",
       "sum": "bMocZc/Zny3UED/wBSuyitcBLD8bKsrTGyuLHH5gDbw=",
       "name": "prometheus"
     },
