@@ -14,9 +14,11 @@
 #   connector/  the connector's venv: hermes-mobile, hermes-mobile-mcp
 #   skills/     upstream's hermes-ios skill, for Hermes' skills directory
 
-# Bump by hand: a new commit here is a new release.
+# Bump by hand: a new commit here is a new release. The source is a fork of
+# upstream (dylan-buck/Hermes-iOS) that adds the relay's single-use refresh
+# token rotation; move back to upstream once it carries that fix.
 FROM scratch AS source
-ADD https://github.com/dylan-buck/Hermes-iOS.git#359e6e37c149592cb107f4bbb96d9e4957cb211f /
+ADD https://github.com/teekennedy/Hermes-iOS.git#ca1692e3aa2033508923aef001ff871149190352 /
 
 FROM ghcr.io/astral-sh/uv:0.13.5-trixie-slim@sha256:95611d89b7324e0517fe7257bb00979cf1f68461e5fb2b2d027d039da054bc07 AS build
 
@@ -67,7 +69,7 @@ ARG REVISION=unknown
 LABEL org.opencontainers.image.title="Hermes iOS relay" \
       org.opencontainers.image.description="Hermes iOS relay and connector: pairing, auth and jobs for the Hermes iPhone app, and the bridge that runs them on Hermes." \
       org.opencontainers.image.source="https://github.com/teekennedy/k8s-homelab" \
-      org.opencontainers.image.url="https://github.com/dylan-buck/Hermes-iOS" \
+      org.opencontainers.image.url="https://github.com/teekennedy/Hermes-iOS" \
       org.opencontainers.image.documentation="https://github.com/teekennedy/k8s-homelab/tree/main/k8s/apps/hermes-agent" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="$VERSION" \
