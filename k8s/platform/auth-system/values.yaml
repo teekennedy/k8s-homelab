@@ -34,7 +34,7 @@ inviteProvisioner:
     # Built from k8s/apps/invites/files/server. Keep it in step with the image
     # in k8s/apps/invites/values.yaml: they share an API.
     repository: ghcr.io/teekennedy/k8s-homelab
-    tag: invites-0.1.7@sha256:8ed356d37c3c5fa2a12045021c8ae0a3f7ac184e33943c863a4da7702d09043c
+    tag: invites-0.1.8@sha256:e358bffeac44fab68807ab07371023f74bda6bf9f49d084afa368bcefb4849d4
     pullPolicy: IfNotPresent
   resources:
     requests:
