@@ -21,9 +21,10 @@ spec:
     rules:
     # Longhorn's actual size is expected to exceed what the filesystem uses,
     # by up to (snapshot count + 1) times the data written between snapshots,
-    # and ext4 volumes keep a fixed footprint of about 1 GiB beyond their data.
-    # The daily all-trim-daily job (01:45) reclaims freed blocks, so a churny
-    # volume such as Prometheus sawtooths well above its data between trims.
+    # plus ext4 metadata (inode tables, journal) that the filesystem does not
+    # count as used. That metadata grows with volume size, about 2% of it.
+    # Freed blocks stay allocated until the daily all-trim-daily job (01:45),
+    # so a volume with heavy churn climbs well above its data between trims.
     # This fires only when the excess stayed over 2 GiB and over twice the data
     # the filesystem holds for a full day, i.e. through at least one trim. max by
     # drops duplicate series, such as one kubelet series per node for a volume
