@@ -6,7 +6,7 @@ forgejoResources:
   # Deliberately in values.yaml (not templates/forgejo-resources.yaml) so
   # that renovate can pick it up.
   image: ghcr.io/teekennedy/k8s-homelab:forgejo-resources-1.0.13@sha256:7c7c9b2aca4b94f985a9c1581d6826d7733579b6956746e8b4f7162b6e1a7079
-  waitImage: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+  waitImage: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # Valkey replication set + Sentinel, from the valkey-instance library chart
 # (k8s/charts/valkey-instance). Deliberately a *separate* instance from
