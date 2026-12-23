@@ -498,10 +498,10 @@ kube-prometheus-stack:
 
       # Prometheus docs say to set this to maximum 80-85% of the volume size
       # https://prometheus.io/docs/prometheus/latest/storage/#operational-aspects
+      # 7 days fill about 7 GiB. Keep the volume small: ext4 metadata grows
+      # with volume size and Longhorn counts it in the volume's actual size.
       retention: "7d"
-      retentionSize: "160GiB"
-      # Set retentionTime to empty value so prometheus relies solely on retentionSize
-      retrentionTime: ""
+      retentionSize: "24GiB"
 
       storageSpec:
         volumeClaimTemplate:
@@ -514,7 +514,7 @@ kube-prometheus-stack:
             accessModes: ["ReadWriteOnce"]
             resources:
               requests:
-                storage: 220Gi
+                storage: 30Gi
 
   prometheus-node-exporter:
     # The chart appends -distroless after the tag, which would land after the
