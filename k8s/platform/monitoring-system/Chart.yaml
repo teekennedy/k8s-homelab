@@ -1,12 +1,12 @@
 apiVersion: v2
 name: kube-prometheus-stack
-version: 0.1.155
+version: 0.1.156
 dependencies:
   - name: kube-prometheus-stack
     version: 96.9.5
     repository: oci://ghcr.io/prometheus-community/charts
   - name: loki
-    version: 7.7.0
+    version: 7.8.0
     repository: oci://ghcr.io/grafana/helm-charts
     condition: loki.enabled
   - name: alloy
