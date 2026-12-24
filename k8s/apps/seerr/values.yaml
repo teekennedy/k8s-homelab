@@ -69,7 +69,7 @@ seerr-chart:
   image:
     registry: ghcr.io
     repository: snapetech-org/seerrng
-    tag: v3.72.76@sha256:5d4cc16f8a0709b77d8e51327fb8c60110351371fc889d4cfc809ecc3305efae
+    tag: v3.72.77@sha256:6955884442605190317ee0986014781c94bef346f4353c0daeb44fb252502892
 
   config:
     persistence:
