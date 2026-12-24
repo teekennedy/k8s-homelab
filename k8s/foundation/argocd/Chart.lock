@@ -1,12 +1,12 @@
 dependencies:
 - name: argo-cd
   repository: oci://ghcr.io/argoproj/argo-helm
-  version: 10.20.13
+  version: 10.20.14
 - name: argocd-apps
   repository: oci://ghcr.io/argoproj/argo-helm
   version: 2.0.10
 - name: argo-events
   repository: oci://ghcr.io/argoproj/argo-helm
   version: 2.5.0
-digest: sha256:fd5c5fd1f4b846e301ea2bf0230e41b35563ba5316cfb2a6bf3a9e12ad8d51b4
-generated: "2026-12-22T13:28:44.963818011Z"
+digest: sha256:9f7f310fd3c502f926e11e6cb976bb57539188d213014d9d87a6cf2326d1d3cf
+generated: "2026-12-24T09:28:26.08693498Z"
