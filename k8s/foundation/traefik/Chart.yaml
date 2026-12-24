@@ -1,7 +1,7 @@
 apiVersion: v2
 name: traefik
-version: 0.0.35
+version: 0.0.36
 dependencies:
   - name: traefik
-    version: 43.3.1
+    version: 43.4.0
     repository: oci://ghcr.io/traefik/helm
