@@ -245,6 +245,15 @@ releases:
       - secret-system/secret-system
 
   # --- apps tier ---
+  - name: bambuddy
+    inherit:
+      - template: apps
+    needs:
+      - cert-system/cert-system
+      - cnpg-system/cnpg-system
+      - reflector/reflector
+      - s3-proxy/s3-proxy
+
   - name: copyparty
     inherit:
       - template: apps

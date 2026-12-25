@@ -1,0 +1,189 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bambuddy.fullname" . }}
+  labels:
+    {{- include "bambuddy.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Single writer: the cache PVC is RWO, and Bambuddy keeps one MQTT session
+  # per printer.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "bambuddy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "bambuddy.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "bambuddy.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        # subPath directories kubelet creates itself are root-owned, so make
+        # them as the app's UID first.
+        - name: cache-dirs
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["mkdir", "-p", "/cache/staging", "/cache/dotcache", "/cache/tmp", "/cache/slicer-tmp"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+      containers:
+        - name: {{ .Chart.Name }}
+          securityContext:
+            {{- toYaml .Values.appSecurityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.service.port | quote }}
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+            # The image's HOME (/app) is read-only here.
+            - name: HOME
+              value: /tmp
+            # Logs go to stdout only.
+            - name: LOG_TO_FILE
+              value: "false"
+            # Default for Settings -> Slicer -> Sidecar URL when left blank.
+            - name: SLICER_API_URL
+              value: "http://localhost:{{ .Values.slicer.port }}"
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.psql.clusterName }}-app
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.psql.clusterName }}-app
+                  key: password
+            - name: PGHOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.psql.clusterName }}-app
+                  key: host
+            - name: PGDATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.psql.clusterName }}-app
+                  key: dbname
+            # CNPG's generated password is alphanumeric, so it needs no URL
+            # escaping.
+            - name: DATABASE_URL
+              value: "postgresql+asyncpg://$(PGUSER):$(PGPASSWORD)@$(PGHOST):5432/$(PGDATABASE)"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            # Schema migrations run before /health answers.
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: nas-data
+              mountPath: /app/data
+              subPath: data
+            # Upload staging for prints sent to a printer; nested inside the
+            # NAS mount so it stays off NFS and out of the backups.
+            - name: cache
+              mountPath: /app/data/archive/temp
+              subPath: staging
+            # STL thumbnail rendering's matplotlib cache.
+            - name: cache
+              mountPath: /app/data/.cache
+              subPath: dotcache
+            - name: cache
+              mountPath: /tmp
+              subPath: tmp
+        - name: slicer
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.slicer.image.repository }}:{{ .Values.slicer.image.tag }}"
+          imagePullPolicy: {{ .Values.slicer.image.pullPolicy }}
+          ports:
+            - name: slicer
+              containerPort: {{ .Values.slicer.port }}
+              protocol: TCP
+          env:
+            - name: PORT
+              value: {{ .Values.slicer.port | quote }}
+            - name: MAX_MODEL_UPLOAD_MB
+              value: {{ .Values.slicer.maxModelUploadMB | quote }}
+            # OrcaSlicer writes its config under HOME; the root FS is read-only.
+            - name: HOME
+              value: /tmp
+          startupProbe:
+            httpGet:
+              path: /health
+              port: slicer
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: slicer
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: slicer
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.slicer.resources | nindent 12 }}
+          volumeMounts:
+            # Imported printer/process/filament profiles and bundles.
+            - name: nas-data
+              mountPath: /app/data
+              subPath: orca
+            # Model uploads and per-slice work dirs.
+            - name: cache
+              mountPath: /tmp
+              subPath: slicer-tmp
+      volumes:
+        - name: nas-data
+          persistentVolumeClaim:
+            claimName: {{ include "bambuddy.fullname" . }}-data
+        - name: cache
+          persistentVolumeClaim:
+            claimName: {{ include "bambuddy.fullname" . }}-cache
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,123 @@
+# Default values for bambuddy.
+
+image:
+  repository: ghcr.io/maziggy/bambuddy
+  pullPolicy: IfNotPresent
+  tag: "1.4.1@sha256:0dae08ffdff5b22d5e602879d6e332dc0cec87d99991ed60a5060ce27aeb8a9a"
+
+# OrcaSlicer sidecar (Bambuddy's fork of orca-slicer-api). It has no auth, so
+# the Service doesn't expose it; Bambuddy reaches it over localhost.
+# Tags are bambuddy-<version>; keep it in step with the bambuddy image.
+slicer:
+  image:
+    repository: ghcr.io/maziggy/orca-slicer-api
+    pullPolicy: IfNotPresent
+    tag: "bambuddy-1.4.1@sha256:1d1ea91e976797ab656b0a688b793a81535f88046107b1b63b4781c8365b8c9b"
+  # Not 3000/3002: Bambuddy's virtual printer reserves those.
+  port: 3003
+  maxModelUploadMB: 512
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      # OrcaSlicer's CLI holds the whole sliced model in memory.
+      memory: 4Gi
+
+route:
+  host: bambuddy.msng.to
+  # Internal gateway only: printer control stays on the LAN.
+  gateway:
+    name: traefik-gateway
+    namespace: kube-system
+    sectionName: websecure
+
+service:
+  port: 8000
+
+serviceAccount:
+  create: true
+  # The app never talks to the Kubernetes API.
+  automount: false
+  annotations: {}
+  name: ""
+
+timezone: America/Denver
+
+# --- Postgres (CNPG) --------------------------------------------------------
+# Bambuddy's default SQLite runs in WAL mode, which doesn't work on NFS, so the
+# database lives here and the NAS volume holds only files.
+psql:
+  clusterName: bambuddy-psql
+  image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
+
+podSecurityContext:
+  runAsNonRoot: true
+  # Must match the owner of /storage/nas/backups/bambuddy on borg-2
+  # (nix/hosts/borg-2/nas-backups.nix). Started as non-root, the image's
+  # entrypoint skips its chown/gosu step and runs the app as this UID.
+  runAsUser: 2002
+  runAsGroup: 2002
+  fsGroup: 2002
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+# Init container and slicer sidecar.
+securityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# The image grants python3 cap_net_bind_service as a file capability (for the
+# virtual printer's FTP/RTSP ports), and the kernel refuses to exec it at all
+# when that capability is outside the bounding set.
+appSecurityContext:
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+    add:
+      - NET_BIND_SERVICE
+
+# Scraped from /api/v1/metrics once Settings -> Network -> Prometheus is
+# turned on in the UI (it 404s until then).
+metrics:
+  enabled: true
+  interval: 60s
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 1Gi
+
+# Static NFS volume (templates/nas-data.yaml) holding everything Bambuddy and
+# the slicer persist: the 3MF archive, photos, library, plate calibration,
+# auth secrets and the slicer's imported profiles. restic snapshots
+# /storage/nas/backups offsite.
+nasData:
+  server: borg-2.msng.to
+  # NFSv4 path relative to the fsid=0 root (/storage/nas).
+  path: /backups/bambuddy
+  storage: 100Gi
+
+# Regenerable scratch space on Longhorn: print upload staging, the matplotlib
+# font cache, and both containers' temp dirs (timelapse processing, slicer
+# work dirs). Not backed up.
+cache:
+  size: 20Gi
+  storageClass: longhorn
+  labels:
+    recurring-job.longhorn.io/source: "enabled"
+    recurring-job-group.longhorn.io/ephemeral: "enabled"
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

@@ -50,6 +50,7 @@ _productionApps: {
 			"woodpecker":        true
 		}
 		apps: {
+			"bambuddy":          true
 			"copyparty":         true
 			"freshrss":          true
 			"gauntlet":          true

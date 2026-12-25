@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://github.com/datreeio/CRDs-catalog/raw/refs/heads/main/postgresql.cnpg.io/cluster_v1.json
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.psql.clusterName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  # Single instance: a node failure means a few minutes of downtime, not data
+  # loss — barman-cloud below still gives WAL-archived point-in-time recovery.
+  instances: 1
+  enablePDB: false
+  imageName: {{ .Values.psql.image }}
+  primaryUpdateStrategy: unsupervised
+  # Promote an up-to-date replica before restarting the primary, so an image
+  # update never takes the primary down in place. Falls back to a plain
+  # restart when there is no replica.
+  primaryUpdateMethod: switchover
+  # Pooled clients never disconnect on their own, so a smart shutdown always
+  # waits out its full timeout (default 180s) before escalating to fast.
+  smartShutdownTimeout: 15
+  # Every lease renewal is an etcd write. With one instance there is no
+  # replica to promote, and a restarted pod keeps its name and so re-takes
+  # its own lease at once, so long timings cost nothing. Takes effect when
+  # the primary restarts.
+  primaryLease:
+    leaseDurationSeconds: 120
+    renewDeadlineSeconds: 90
+    retryPeriodSeconds: 30
+  # CNPG copies these labels onto the PVCs it creates. Postgres is recovered
+  # through CNPG, not Longhorn backups, so the volumes only get trimmed.
+  inheritedMetadata:
+    labels:
+      recurring-job.longhorn.io/source: "enabled"
+      recurring-job-group.longhorn.io/ephemeral: "enabled"
+  storage:
+    size: 5Gi
+    storageClass: longhorn-strict-local
+  enableSuperuserAccess: true
+  postgresql:
+    parameters:
+      # CNPG's default archive_timeout of 5min forces a 16MB segment switch
+      # every five minutes on a mostly idle database. This widens the window
+      # of writes that exist only on this instance to 1h.
+      archive_timeout: "1h"
+  affinity:
+    nodeSelector:
+      node.msng.to/cnpg-storage: "true"
+  resources:
+    requests:
+      memory: "256Mi"
+    limits:
+      memory: "1Gi"
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: {{ .Values.psql.clusterName }}
+  bootstrap:
+    initdb:
+      database: bambuddy
+      owner: bambuddy

@@ -1,0 +1,6 @@
+misconfigurations:
+  # The image's python3 carries cap_net_bind_service as a file capability, and
+  # the kernel refuses to exec it at all unless that capability is in the
+  # bounding set. Nothing else is added.
+  - id: KSV-0022 # capabilities.add
+    paths: [Deployment/bambuddy.yaml]

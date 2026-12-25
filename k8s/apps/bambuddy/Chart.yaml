@@ -1,0 +1,8 @@
+apiVersion: v2
+name: bambuddy
+description: Bambuddy print archive and farm manager for Bambu Lab printers, with an OrcaSlicer sidecar for in-browser slicing.
+type: application
+# Bump on any change to the chart templates/values.
+version: 0.1.0
+# Tracks the bambuddy image tag deployed by this chart.
+appVersion: "1.4.1"

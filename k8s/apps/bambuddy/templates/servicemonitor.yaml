@@ -1,0 +1,19 @@
+{{- if .Values.metrics.enabled }}
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/refs/heads/main/monitoring.coreos.com/servicemonitor_v1.json
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "bambuddy.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "bambuddy.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "bambuddy.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /api/v1/metrics
+      interval: {{ .Values.metrics.interval }}
+{{- end }}

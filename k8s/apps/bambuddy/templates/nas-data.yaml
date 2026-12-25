@@ -1,0 +1,45 @@
+{{- /*
+Static NFS volume (mTLS) at /storage/nas/backups/bambuddy on the NAS, with
+data/ (Bambuddy's DATA_DIR) and orca/ (the slicer's DATA_PATH) mounted by
+subPath. The directories are pre-created owned by the pod's UID/GID.
+*/}}
+{{- with .Values.nasData }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "bambuddy.fullname" $ }}-data
+  labels:
+    {{- include "bambuddy.labels" $ | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .storage }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - xprtsec=mtls
+  nfs:
+    server: {{ .server }}
+    path: {{ .path }}
+  claimRef:
+    name: {{ include "bambuddy.fullname" $ }}-data
+    namespace: {{ $.Release.Namespace }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "bambuddy.fullname" $ }}-data
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "bambuddy.labels" $ | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  volumeName: {{ include "bambuddy.fullname" $ }}-data
+  resources:
+    requests:
+      storage: {{ .storage }}
+{{- end }}
