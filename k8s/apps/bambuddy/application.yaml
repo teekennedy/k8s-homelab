@@ -25,6 +25,11 @@ spec:
       kind: Secret
       name: cnpg-s3-credentials
       namespace: bambuddy
+    - jsonPointers:
+        - /data
+      kind: Secret
+      name: bambuddy-oidc-authelia
+      namespace: bambuddy
   project: default
   source:
     path: k8s/apps/bambuddy

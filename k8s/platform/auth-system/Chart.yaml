@@ -1,6 +1,6 @@
 apiVersion: v2
 name: authelia
-version: 0.0.43
+version: 0.0.44
 dependencies:
   - name: authelia
     version: 0.11.23

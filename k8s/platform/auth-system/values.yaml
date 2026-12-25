@@ -125,6 +125,7 @@ inviteProvisioner:
     - user
     # Names that look official
     - authelia
+    - bambuddy
     - forgejo
     - freshrss
     - jellyfin
@@ -194,6 +195,7 @@ oidcClientSecrets:
     freshrss: freshrss/freshrss-oidc-authelia
     hermes-agent: hermes-agent/hermes-agent-oidc
     romm: romm/romm-oidc-authelia
+    bambuddy: bambuddy/bambuddy-oidc-authelia
     seerr: seerr/seerr-oidc-authelia
     wake-word-trainer: wake-word-trainer/wake-word-trainer-oauth2-proxy-secrets
   # The python-flavoured tag ships an interpreter, which must match
@@ -464,6 +466,15 @@ authelia:
             # the proxy's cookie_expire, not the default 90 minutes.
             openhands:
               refresh_token: 7 days
+        claims_policies:
+          # Bambuddy reads every claim from the ID token and never calls
+          # userinfo, and Authelia leaves these out of the ID token by default.
+          bambuddy:
+            id_token:
+              - email
+              - email_verified
+              - preferred_username
+              - groups
         authorization_policies:
           # OpenHands (k8s/apps/openhands). Anyone who gets a session here can
           # run agents that cost real money and push to ops/k8s-homelab. There
@@ -525,6 +536,17 @@ authelia:
                 subject: "group:full-admin"
               - policy: one_factor
                 subject: "group:romm-users"
+          # Bambuddy (k8s/apps/bambuddy). Users (Operators) can start prints
+          # and heat the printer, so there is no one_factor rung.
+          bambuddy:
+            default_policy: deny
+            rules:
+              - policy: two_factor
+                subject: "group:bambuddy-admins"
+              - policy: two_factor
+                subject: "group:full-admin"
+              - policy: two_factor
+                subject: "group:bambuddy-users"
           # Seerr (k8s/apps/seerr). Users only request media, so one_factor is
           # enough for them; admins approve requests and manage settings.
           seerr:
@@ -945,6 +967,31 @@ authelia:
               - code
             redirect_uris:
               - https://romm.msng.to/api/oauth/openid
+          # Bambuddy (k8s/apps/bambuddy), via its built-in OIDC. It sends PKCE
+          # (S256), authenticates with client_secret_post, and maps `groups`
+          # onto its own groups at every login.
+          - client_id: bambuddy
+            client_name: Bambuddy
+            client_secret:
+              path: /secrets/authelia-oidc-client-secrets/bambuddy
+            token_endpoint_auth_method: client_secret_post
+            authorization_policy: bambuddy
+            claims_policy: bambuddy
+            consent_mode: pre-configured
+            pre_configured_consent_duration: 100y
+            require_pkce: true
+            pkce_challenge_method: S256
+            scopes:
+              - openid
+              - profile
+              - email
+              - groups
+            grant_types:
+              - authorization_code
+            response_types:
+              - code
+            redirect_uris:
+              - https://bambuddy.msng.to/api/v1/auth/oidc/callback
           # Seerr (k8s/apps/seerr), via SeerrNG's built-in OIDC (openid-client),
           # which sends PKCE (S256) and authenticates with client_secret_post.
           # The redirect URI is the login page, or the linked-accounts page when
@@ -1065,6 +1112,8 @@ authelia:
             path: oauth2-proxy-internal
           - key: romm
             path: romm
+          - key: bambuddy
+            path: bambuddy
           - key: seerr
             path: seerr
           - key: wake-word-trainer

@@ -44,6 +44,24 @@ serviceAccount:
 
 timezone: America/Denver
 
+# Login through Authelia (client `bambuddy` in k8s/platform/auth-system).
+# Users are created on first login and their Bambuddy groups follow their
+# LLDAP groups on every login. The one local admin that setup requires is the
+# break-glass account: sign in at /login?fallback=local, with
+# BAMBUDDY_LOCAL_LOGIN=true added if local login has been turned off.
+oidc:
+  enabled: true
+  name: Authelia
+  issuerUrl: https://authelia.msng.to
+  clientId: bambuddy
+  # LLDAP group -> Bambuddy group (Administrators, Operators or Viewers).
+  groupMapping:
+    bambuddy-admins: Administrators
+    full-admin: Administrators
+    bambuddy-users: Operators
+  # Send visitors straight to Authelia instead of Bambuddy's login page.
+  autologin: true
+
 # --- Postgres (CNPG) --------------------------------------------------------
 # Bambuddy's default SQLite runs in WAL mode, which doesn't work on NFS, so the
 # database lives here and the NAS volume holds only files.

@@ -48,6 +48,10 @@ spec:
               value: {{ .Values.service.port | quote }}
             - name: TZ
               value: {{ .Values.timezone | quote }}
+            # Base for the OIDC redirect URI and links in notifications, unless
+            # Settings -> External URL overrides it. Defaults to a dev origin.
+            - name: APP_URL
+              value: "https://{{ .Values.route.host }}"
             # The image's HOME (/app) is read-only here.
             - name: HOME
               value: /tmp
@@ -77,6 +81,29 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.psql.clusterName }}-app
                   key: dbname
+            {{- with .Values.oidc }}
+            {{- if .enabled }}
+            - name: BAMBUDDY_OIDC_NAME
+              value: {{ .name | quote }}
+            - name: BAMBUDDY_OIDC_ISSUER_URL
+              value: {{ .issuerUrl | quote }}
+            - name: BAMBUDDY_OIDC_CLIENT_ID
+              value: {{ .clientId | quote }}
+            - name: BAMBUDDY_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bambuddy-oidc-authelia
+                  key: client-secret
+            - name: BAMBUDDY_OIDC_SCOPES
+              value: "openid email profile groups"
+            - name: BAMBUDDY_OIDC_AUTO_CREATE_USERS
+              value: "true"
+            - name: BAMBUDDY_OIDC_GROUP_MAPPING
+              value: {{ .groupMapping | toJson | quote }}
+            - name: BAMBUDDY_OIDC_AUTOLOGIN
+              value: {{ .autologin | quote }}
+            {{- end }}
+            {{- end }}
             # CNPG's generated password is alphanumeric, so it needs no URL
             # escaping.
             - name: DATABASE_URL
