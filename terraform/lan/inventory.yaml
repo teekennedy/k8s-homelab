@@ -54,7 +54,7 @@ hosts:
     vlan: k8s
   borg-3:
     hostname: borg-3
-    switch_port: ??
+    switch_port: 13
     mac_addresses:
       - 8c:ae:4c:dd:71:00 # enp127s0u2
     ip_address: 10.69.80.13
@@ -67,11 +67,13 @@ hosts:
     dhcp: true
     vlan: rain_machine
   replicator:
-    hostname: ""
-    mac_address: 50:41:1c:fb:7b:86
-    ip_address: unknown
+    hostname: replicator
+    mac_addresses:
+      - 50:41:1c:fb:7b:86 # wifi
+      - ae:b9:58:85:7d:59 # ethernet
+    ip_address: 10.69.100.226
     dhcp: true
-    vlan: 3d-printer
+    vlan: 3d_printers
   solar-inverter:
     hostname: envoy
     mac_address: 28:ec:9a:7c:7a:1c
@@ -220,10 +222,17 @@ vlans:
       start: 10.69.100.202
       stop: 10.69.100.222
     notes: "vlan jail for single host"
+  3d_printers:
+    name: IoT 3D Printers
+    vlan_tag: 1007
+    subnet: 10.69.100.224/27 # 30 usable hosts
+    switch_ports: [8, 17, 19] # Port 19 (wifi AP) only used in case ethernet adapter fails
+    dhcp:
+      enabled: true
   unifi_protect:
     vlan_tag: 1010
     subnet: 10.69.101.0/25 # 126 usable hosts
-    switch_ports: [10, 16, 17, 19]
+    switch_ports: [17, 19] # connected to UDM SE port 1, no ports on poe switch
     dhcp:
       enabled: true
   unifi_network:
