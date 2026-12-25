@@ -1,7 +1,7 @@
 # Network and firewall rules for the 3D printers firewall zone. Traffic from
 # other zones into a custom zone is blocked by default, so these allows are the
-# only way in; the printers' own outbound traffic (Bambu cloud, firmware) keeps
-# the custom-zone default of allowed to External.
+# only way in. The printers run in LAN-only mode, so they get no internet
+# access either (see block_3d_printers_external).
 resource "unifi_firewall_zone" "printers_3d" {
   name = "3D Printers"
   network_ids = [
@@ -94,6 +94,28 @@ resource "unifi_firewall_policy" "allow_3d_printers_k8s" {
 
   destination = {
     zone_id         = unifi_firewall_zone.printers_3d.id
+    matching_target = "ANY"
+  }
+}
+
+# Custom zones allow all traffic to External by default. The printers are
+# managed over the LAN only (Bambuddy, Home Assistant, OrcaSlicer), so nothing
+# needs to reach the internet. Firmware updates need the offline SD card
+# method, or a temporary exception.
+resource "unifi_firewall_policy" "block_3d_printers_external" {
+  name        = "Block 3D Printers External"
+  description = "Block all 3D printer traffic to the internet"
+  action      = "BLOCK"
+  protocol    = "all"
+  ip_version  = "BOTH"
+
+  source = {
+    zone_id         = unifi_firewall_zone.printers_3d.id
+    matching_target = "ANY"
+  }
+
+  destination = {
+    zone_id         = data.unifi_firewall_zone.external.id
     matching_target = "ANY"
   }
 }
