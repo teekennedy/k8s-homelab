@@ -10,12 +10,29 @@ in {
     isSystemUser = true;
   };
 
+  # Bambuddy and its OrcaSlicer sidecar run as this UID (k8s/apps/bambuddy).
+  users.groups.bambuddy = {gid = 2002;};
+  users.users.bambuddy = {
+    uid = 2002;
+    group = "bambuddy";
+    isSystemUser = true;
+  };
+
   # ensure nas backup directories exist on the ZFS dataset.
   # Note this does not create tmpfs mounts - these directories will be created on top of zfs
   # See man tmpfiles.d for more info
   systemd.tmpfiles.rules = [
     "d ${nasBackupDir} 0755 root root -"
     "d ${nasBackupDir}/postgres 0750 s3proxy s3proxy -"
+    # data/ is Bambuddy's DATA_DIR, orca/ the slicer's profiles. The pod
+    # mounts Longhorn volumes over archive/temp and .cache; the container
+    # runtime would create those mountpoints root-owned if they were missing.
+    "d ${nasBackupDir}/bambuddy 0750 bambuddy bambuddy -"
+    "d ${nasBackupDir}/bambuddy/data 0750 bambuddy bambuddy -"
+    "d ${nasBackupDir}/bambuddy/data/archive 0750 bambuddy bambuddy -"
+    "d ${nasBackupDir}/bambuddy/data/archive/temp 0750 bambuddy bambuddy -"
+    "d ${nasBackupDir}/bambuddy/data/.cache 0750 bambuddy bambuddy -"
+    "d ${nasBackupDir}/bambuddy/orca 0750 bambuddy bambuddy -"
   ];
 
   sops.secrets.restic_repo_password = {
