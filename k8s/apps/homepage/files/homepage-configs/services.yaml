@@ -62,6 +62,32 @@
           type: spoolman
           url: https://spoolman.msng.to
           cache: 3
+    - Bambuddy:
+        icon: https://bambuddy.msng.to/img/android-chrome-192x192.png
+        href: https://bambuddy.msng.to
+        description: 3D print archive and slicing
+        namespace: bambuddy
+        app: bambuddy
+        # From Bambuddy's own /api/v1/metrics via Prometheus; there is no
+        # native Bambuddy widget.
+        widget:
+          type: prometheusmetric
+          url: https://prometheus.msng.to
+          refreshInterval: 30000
+          metrics:
+            # 1 = idle, 2 = printing, 3 = paused (see bambuddy_printer_state).
+            - label: Printing
+              query: count(bambuddy_printer_state == 2) or vector(0)
+            - label: Progress
+              query: max(bambuddy_print_progress)
+              format:
+                type: percent
+            - label: Remaining
+              query: max(bambuddy_print_remaining_seconds)
+              format:
+                type: duration
+            - label: Queued
+              query: sum(bambuddy_queue_pending)
     - Syncthing:
         icon: sh-syncthing.svg
         href: https://syncthing.msng.to
