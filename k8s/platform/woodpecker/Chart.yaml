@@ -1,8 +1,8 @@
 apiVersion: v2
 name: woodpecker
-version: 0.0.15
+version: 0.0.16
 appVersion: 3.13.0
 dependencies:
   - name: woodpecker
-    version: 3.7.8
+    version: 4.0.0
     repository: oci://ghcr.io/woodpecker-ci/helm

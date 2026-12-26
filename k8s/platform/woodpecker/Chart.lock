@@ -1,6 +1,6 @@
 dependencies:
 - name: woodpecker
   repository: oci://ghcr.io/woodpecker-ci/helm
-  version: 3.7.8
-digest: sha256:84a7dea1482c345f868f60740e026aaf805b90982c348af2caa69c671f817135
-generated: "2026-11-26T12:24:40.505443367Z"
+  version: 4.0.0
+digest: sha256:c951af57a20ed1722321b1f1cf4e3722d4d52a26078f0d1e075b164807c66bc0
+generated: "2026-12-26T09:27:29.132628484Z"
