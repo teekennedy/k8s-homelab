@@ -1,6 +1,6 @@
 apiVersion: v2
 name: kube-prometheus-stack
-version: 0.1.158
+version: 0.1.159
 dependencies:
   - name: kube-prometheus-stack
     version: 96.11.0
@@ -14,7 +14,7 @@ dependencies:
     repository: https://grafana.github.io/helm-charts
     condition: alloy.enabled
   - name: prometheus-blackbox-exporter
-    version: 12.2.0
+    version: 13.0.0
     repository: oci://ghcr.io/prometheus-community/charts
   - name: tempo
     version: 3.2.2
