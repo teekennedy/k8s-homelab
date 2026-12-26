@@ -104,6 +104,17 @@ woodpecker:
       tls:
         - hosts:
             - ci.msng.to
+    # Chart 4.x no longer renders server probes by default. These match what
+    # chart 3.x rendered.
+    livenessProbe: &serverProbe
+      httpGet:
+        path: /healthz
+        port: http
+      timeoutSeconds: 10
+      periodSeconds: 10
+      successThreshold: 1
+      failureThreshold: 3
+    readinessProbe: *serverProbe
     resources:
       requests:
         cpu: 10m
