@@ -70,7 +70,7 @@ steps:
       - scripts/release-plan.sh "$CI_WORKSPACE/release-plan.json"
 
   - name: tag-release
-    image: alpine/git:v2.56.1@sha256:e4b3f90659bd0bb4f68a3ebbefe976ec5d7b65e9299ec7f11448ecb876b719ec
+    image: alpine/git:v2.56.1@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5
     environment:
       FORGEJO_TOKEN:
         from_secret: release_bot_token
