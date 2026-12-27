@@ -102,6 +102,8 @@ spec:
               value: {{ .groupMapping | toJson | quote }}
             - name: BAMBUDDY_OIDC_AUTOLOGIN
               value: {{ .autologin | quote }}
+            - name: BAMBUDDY_OIDC_AUTOLOGIN_REMEMBER
+              value: {{ .autologinRemember | default false | quote }}
             {{- end }}
             {{- end }}
             # CNPG's generated password is alphanumeric, so it needs no URL

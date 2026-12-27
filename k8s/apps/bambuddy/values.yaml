@@ -61,6 +61,10 @@ oidc:
     bambuddy-users: Operators
   # Send visitors straight to Authelia instead of Bambuddy's login page.
   autologin: true
+  # Keep an autologin sign-in in localStorage. Off, Bambuddy keeps the token
+  # in sessionStorage, so every new tab (e.g. a link opened from the
+  # OrcaSlicer plugin) is signed out and goes through Authelia again.
+  autologinRemember: true
 
 # --- Postgres (CNPG) --------------------------------------------------------
 # Bambuddy's default SQLite runs in WAL mode, which doesn't work on NFS, so the
