@@ -57,6 +57,10 @@ spec:
       # stream every commit, so the archive only matters if all instances
       # are lost at once.
       archive_timeout: "1h"
+      # Prefer hybrid post-quantum key exchange, so recorded traffic can't be
+      # decrypted later. The classical groups (the default) stay for clients
+      # that don't offer it.
+      ssl_groups: "X25519MLKEM768:X25519:prime256v1"
   enablePDB: true
   affinity:
     enablePodAntiAffinity: true
