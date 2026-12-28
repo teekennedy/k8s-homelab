@@ -4,7 +4,7 @@ victoria-metrics-single:
     fullnameOverride: victoria-metrics-server
     image:
       image: victoriametrics/victoria-metrics
-      tag: "v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af"
+      tag: "v1.159.0@sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14"
     retentionPeriod: "4y"
     resources:
       requests:
@@ -179,7 +179,7 @@ backup:
   # Keep in sync with victoria-metrics-single.server.image.tag.
   image:
     image: victoriametrics/vmbackup
-    tag: "v1.158.0@sha256:eadc6c2810cada1c7ed53f2344d3ba3ed87dc62d21d735d7d5c5234056edd4c5"
+    tag: "v1.159.0@sha256:3e533e86008ef80153d987a22b6938975b820d1762bf17479018aa98c314ac19"
   nfs:
     server: borg-2.msng.to
     path: /backups/victoriametrics
