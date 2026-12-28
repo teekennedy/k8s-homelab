@@ -10,12 +10,12 @@ dependencies:
   version: 1.17.0
 - name: prometheus-blackbox-exporter
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 13.0.0
+  version: 13.0.1
 - name: tempo
   repository: oci://ghcr.io/grafana-community/helm-charts
   version: 3.2.2
 - name: opentelemetry-collector
   repository: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts
   version: 0.185.0
-digest: sha256:359927beb7d26ec760f0adf99a885de4703be6250e7ecd040fd0a92dddb85176
-generated: "2026-12-28T08:26:46.966812848Z"
+digest: sha256:f4020ca10140bdd5f084ee03717925dd1e7745faba29416202fe77985504416f
+generated: "2026-12-28T15:27:00.787057448Z"
