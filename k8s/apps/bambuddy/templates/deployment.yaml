@@ -168,10 +168,14 @@ spec:
               value: /tmp
           startupProbe:
             httpGet:
-              path: /health
+              # Lists every system preset, which the slicer then caches.
+              # Reading them all over NFS for the first time takes longer than
+              # the 10s Bambuddy waits before showing no system presets.
+              path: /profiles/bundled
               port: slicer
             periodSeconds: 10
-            failureThreshold: 30
+            timeoutSeconds: 120
+            failureThreshold: 5
           livenessProbe:
             httpGet:
               path: /health
