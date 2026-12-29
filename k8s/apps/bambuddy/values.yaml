@@ -128,6 +128,20 @@ nasData:
   path: /backups/bambuddy
   storage: 100Gi
 
+# OrcaSlicer system presets built by the orcaslicer-config repo, mounted
+# read-only over the ones in the slicer image. They stay in use when the image
+# is updated, so rebuild them from the same OrcaSlicer release.
+orcaPresets:
+  enabled: true
+  server: borg-2.msng.to
+  # Syncthing's data directory, relative to the NFSv4 fsid=0 root.
+  path: /backups/syncthing/data
+  # Synced folder holding BBL/, BBL.json, OrcaFilamentLibrary/ and so on. The
+  # slicer isn't its owner, so it has to be world-readable
+  # (nix/modules/nfs-mtls).
+  subPath: OrcaSlicer Presets
+  storage: 1Gi
+
 # Regenerable scratch space on Longhorn: print upload staging, the matplotlib
 # font cache, and both containers' temp dirs (timelapse processing, slicer
 # work dirs). Not backed up.

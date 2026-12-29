@@ -197,6 +197,16 @@ spec:
             - name: cache
               mountPath: /tmp
               subPath: slicer-tmp
+            {{- with .Values.orcaPresets }}
+            {{- if .enabled }}
+            # The whole folder, not single files: Syncthing replaces a file by
+            # renaming, which a mount of just that file wouldn't follow.
+            - name: orca-presets
+              mountPath: /app/bundled-profiles
+              subPath: {{ .subPath | quote }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
       volumes:
         - name: nas-data
           persistentVolumeClaim:
@@ -204,6 +214,12 @@ spec:
         - name: cache
           persistentVolumeClaim:
             claimName: {{ include "bambuddy.fullname" . }}-cache
+        {{- if .Values.orcaPresets.enabled }}
+        - name: orca-presets
+          persistentVolumeClaim:
+            claimName: {{ include "bambuddy.fullname" . }}-orca-presets
+            readOnly: true
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

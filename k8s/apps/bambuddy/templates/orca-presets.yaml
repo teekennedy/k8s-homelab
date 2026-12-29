@@ -1,0 +1,47 @@
+{{- /*
+Static read-only NFS volume (mTLS) on Syncthing's data directory. The slicer
+mounts only its OrcaSlicer presets folder, by subPath.
+*/}}
+{{- with .Values.orcaPresets }}
+{{- if .enabled }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "bambuddy.fullname" $ }}-orca-presets
+  labels:
+    {{- include "bambuddy.labels" $ | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .storage }}
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+    - nfsvers=4.2
+    - xprtsec=mtls
+  nfs:
+    server: {{ .server }}
+    path: {{ .path }}
+    readOnly: true
+  claimRef:
+    name: {{ include "bambuddy.fullname" $ }}-orca-presets
+    namespace: {{ $.Release.Namespace }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "bambuddy.fullname" $ }}-orca-presets
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "bambuddy.labels" $ | nindent 4 }}
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: ""
+  volumeName: {{ include "bambuddy.fullname" $ }}-orca-presets
+  resources:
+    requests:
+      storage: {{ .storage }}
+{{- end }}
+{{- end }}
