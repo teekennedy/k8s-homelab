@@ -203,7 +203,7 @@ argo-cd:
     # via `source.plugin.name: helmfile`.
     extraContainers:
       - name: cmp-helmfile
-        image: ghcr.io/helmfile/helmfile:v1.9.0@sha256:0f1c3ff4f6b38f4403a80963ef2bb13e0910af029125647926f5d4234fd2cfb5
+        image: ghcr.io/helmfile/helmfile:v1.10.0@sha256:46f772619eeadf4a587be88b3e767a5ef1857da103695921482bbf2bc89fca94
         imagePullPolicy: IfNotPresent
         command:
           - /var/run/argocd/argocd-cmp-server
