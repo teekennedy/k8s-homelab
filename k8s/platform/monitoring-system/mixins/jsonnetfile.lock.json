@@ -28,7 +28,7 @@
           "subdir": "grafana-mixin"
         }
       },
-      "version": "2f2eb3815b2b2dbbae18a267ff95eb6c18d72a98",
+      "version": "52e2cd62cf6348dccd6d00199ac367a70c9f1bac",
       "sum": "sRjOJwJhhkCDmMQls7clo/csVix/b47W+Wc3YCzn64Y="
     },
     {
@@ -118,8 +118,8 @@
           "subdir": ""
         }
       },
-      "version": "1fa0a469b5a48bc15832020af3adfde6c42f8b77",
-      "sum": "kdNWw157A0Iq4BetEUsFciGaXgNIsPbqUnwavVjpAa4="
+      "version": "f240036bbfb05a236bac80ca437816d0453273d4",
+      "sum": "JE4cLb1iCBk2+7WUmK6DuUk9D7Cdi4ytPYoNmv2RC/A="
     },
     {
       "source": {
