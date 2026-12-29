@@ -73,6 +73,9 @@ spec:
               value: {{ .Values.pgid | quote }}
             - name: STGUIADDRESS
               value: "0.0.0.0:8384"
+            # There is no browser in the container to open the GUI with.
+            - name: STNOBROWSER
+              value: "true"
             # Config, keys and the state DB (Longhorn state volume).
             - name: STHOMEDIR
               value: /var/syncthing/config
