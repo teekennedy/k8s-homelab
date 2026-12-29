@@ -101,7 +101,9 @@ in {
     # to read/write. In both cases only bulk data lives on NFS; the SQLite state
     # (syncthing's DB, copyparty's index/thumbnail cache) is on Longhorn instead.
     #
-    #   syncthing       8384:8384   synced folder trees
+    #   syncthing       8384:8384   synced folder trees. Syncthing creates each
+    #                               folder 0700; OrcaSlicer Presets is 0755 so
+    #                               bambuddy's slicer (2002) can read it
     #   copyparty       3923:3923   the private root volume
     #   victoriametrics 65534:65534 vmbackup destination
     #   arr-stack       1200:1200   prowlarr/radarr/sonarr app backups, one
@@ -116,6 +118,7 @@ in {
         "d /storage/nas/k8s 0755 root root -"
         "d /storage/nas/backups/syncthing 0755 8384 8384 -"
         "d /storage/nas/backups/syncthing/data 0755 8384 8384 -"
+        "d \"/storage/nas/backups/syncthing/data/OrcaSlicer Presets\" 0755 8384 8384 -"
         "d /storage/nas/backups/copyparty 0755 3923 3923 -"
         "d /storage/nas/backups/copyparty/data 0755 3923 3923 -"
         "d /storage/nas/backups/victoriametrics 0750 65534 65534 -"
