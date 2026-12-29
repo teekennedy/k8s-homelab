@@ -579,7 +579,7 @@ valkeyInstance:
   name: openhands-auth-sessions
   component: auth-sessions
   labelsTemplate: openhands.labels
-  image: valkey/valkey:9-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+  image: valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
   exporterImage: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
   auth:
     # Must match oauth2-proxy's sessionStorage existingSecret/passwordKey below.
