@@ -28,7 +28,7 @@
           "subdir": "grafana-mixin"
         }
       },
-      "version": "330edbd864d9951b46e6074608b35a29895c91f4",
+      "version": "9aad60e98e32f48dba28ef73ca028f64e6590290",
       "sum": "sRjOJwJhhkCDmMQls7clo/csVix/b47W+Wc3YCzn64Y="
     },
     {
@@ -118,8 +118,8 @@
           "subdir": ""
         }
       },
-      "version": "f240036bbfb05a236bac80ca437816d0453273d4",
-      "sum": "JE4cLb1iCBk2+7WUmK6DuUk9D7Cdi4ytPYoNmv2RC/A="
+      "version": "d790e1e02dc159853a82d5eb9578633a75f80338",
+      "sum": "sqs0tITY6DgfzXVoViPizGNczn1xIKP9zjdTxO+XB3s="
     },
     {
       "source": {
@@ -159,7 +159,7 @@
           "subdir": "jsonnet"
         }
       },
-      "version": "631ba0d6c1b9076c345932fffc5f124789d0adeb",
+      "version": "9d8876b6062e7061f6eab6a6b632cc07d14d8c91",
       "sum": "AgdZqlnLA0lrZlTNKklYp3Lvbs1da0Vv9tD58JabRfU=",
       "name": "perses-operator"
     },
