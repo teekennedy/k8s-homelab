@@ -1,6 +1,6 @@
 dependencies:
 - name: renovate
   repository: oci://ghcr.io/renovatebot/charts
-  version: 47.54.0
-digest: sha256:e7ca3a7d942d8e536960ca71054016ef865c269f5dc8e0040bb523cdbdf82656
-generated: "2026-12-30T03:26:23.586246056Z"
+  version: 47.54.1
+digest: sha256:993989ea5912cf2bebacda6c3bacd545df7758522f910787696b5b929b36de04
+generated: "2026-12-30T15:26:25.452776005Z"
