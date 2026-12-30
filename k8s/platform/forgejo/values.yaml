@@ -38,7 +38,7 @@ forgejo:
     runAsNonRoot: true
     runAsUser: 1000
   image:
-    tag: "17.0.4"
+    tag: "17.0.5"
     rootless: true
   ingress:
     enabled: true
