@@ -1,6 +1,6 @@
 apiVersion: v2
 name: kube-prometheus-stack
-version: 0.1.168
+version: 0.1.169
 dependencies:
   - name: kube-prometheus-stack
     version: 96.14.2
@@ -21,6 +21,6 @@ dependencies:
     repository: oci://ghcr.io/grafana-community/helm-charts
     condition: tempo.enabled
   - name: opentelemetry-collector
-    version: 0.185.1
+    version: 0.185.2
     repository: oci://ghcr.io/open-telemetry/opentelemetry-helm-charts
     condition: opentelemetry-collector.enabled
