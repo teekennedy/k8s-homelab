@@ -1095,6 +1095,18 @@ alloy:
           forward_to = [loki.write.default.receiver]
 
           stage.cri { }
+
+          // Some apps, such as Jellyfin, take credentials in the query string,
+          // and Traefik can only log all query parameters or none. Its JSON
+          // access logs escape "&" as "\u0026".
+          stage.match {
+            selector = `{namespace="kube-system", container="traefik"}`
+
+            stage.replace {
+              expression = `(?i)(?:[?&]|\\u0026)(?:api_?key|access_?token|token|x-emby-token)=([^&"\\\s]+)`
+              replace    = "REDACTED"
+            }
+          }
         }
 
         discovery.relabel "systemd_journal" {
