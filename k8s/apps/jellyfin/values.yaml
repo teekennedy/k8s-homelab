@@ -40,6 +40,11 @@ monitoring:
     # somebody is watching. Without it, reboots are ungated.
     prometheusRule:
       enabled: true
+      # Alert when ffmpeg encodes slower than this multiple of realtime.
+      minTranscodeSpeed: 1.1
+      # Alert when a client receives less than this fraction of the bitrate its
+      # stream needs.
+      minDeliveredRatio: 1
   qbittorrent:
     serviceMonitor:
       enabled: true
@@ -79,6 +84,11 @@ exporter:
     subPath: media
     # Seconds between scans. A full scan took ~1s over SMB in Oct 2026.
     interval: 900
+  # Reads HLS segment sizes and durations from Traefik's access logs to export
+  # jellyfin_stream_delivered_bitrate_bps. Remove to disable.
+  delivery:
+    lokiUrl: http://monitoring-system-loki.monitoring-system.svc.cluster.local:3100
+    query: '{namespace="kube-system", container="traefik"} |= "/hls1/"'
   resources:
     requests:
       cpu: 10m

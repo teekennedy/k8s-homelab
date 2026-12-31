@@ -28,6 +28,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Iterable
 
@@ -53,6 +54,11 @@ class Session:
     audio_transcode: bool
     hardware_acceleration: str
     transcode_reasons: str
+    device_id: str = ""
+    # Encoding speed as a multiple of realtime, while ffmpeg is running.
+    transcode_speed: float | None = None
+    # Total bitrate the transcode was asked to produce, bits per second.
+    target_bitrate: float | None = None
 
 
 def _text(value: Any, default: str = "unknown") -> str:
@@ -70,6 +76,36 @@ def _reasons(raw: Any) -> str:
     else:
         parts = [str(p).strip() for p in raw]
     return ",".join(sorted(p for p in parts if p))
+
+
+def _positive(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if value > 0 else None
+
+
+def _source_framerate(raw: dict[str, Any]) -> float | None:
+    item = raw.get("NowPlayingItem") or {}
+    for stream in item.get("MediaStreams") or []:
+        if stream.get("Type") == "Video":
+            return _positive(stream.get("RealFrameRate")) or _positive(
+                stream.get("AverageFrameRate")
+            )
+    return None
+
+
+def transcode_speed(raw: dict[str, Any]) -> float | None:
+    """ffmpeg's encoding speed as a multiple of realtime, or None if unknown.
+
+    TranscodingInfo.Framerate is the `fps=` of ffmpeg's latest progress line,
+    which averages over the whole job. Jellyfin nulls it when ffmpeg exits, so
+    a finished transcode has no speed rather than a stale one.
+    """
+    fps = (raw.get("TranscodingInfo") or {}).get("Framerate")
+    source = _source_framerate(raw)
+    if isinstance(fps, bool) or not isinstance(fps, (int, float)) or source is None:
+        return None
+    return fps / source
 
 
 def classify(raw: dict[str, Any]) -> Session:
@@ -98,6 +134,9 @@ def classify(raw: dict[str, Any]) -> Session:
             transcoding.get("HardwareAccelerationType"), default=""
         ),
         transcode_reasons=_reasons(transcoding.get("TranscodeReasons")),
+        device_id=_text(raw.get("DeviceId"), default=""),
+        transcode_speed=transcode_speed(raw),
+        target_bitrate=_positive(transcoding.get("Bitrate")),
     )
 
 
@@ -161,6 +200,47 @@ def _labels(pairs: Iterable[tuple[str, str]]) -> str:
     return ",".join(f'{k}="{_escape(v)}"' for k, v in pairs)
 
 
+def _stream_quality(
+    active: Iterable[Session], delivered: dict[str, float] | None
+) -> list[str]:
+    """Per-stream speed and bitrate gauges, omitting whatever is unknown."""
+    delivered = delivered or {}
+    families = (
+        (
+            "jellyfin_stream_transcode_speed_ratio",
+            "Average ffmpeg encoding speed, as a multiple of realtime.",
+            lambda s: s.transcode_speed,
+        ),
+        (
+            "jellyfin_stream_target_bitrate_bps",
+            "Total bitrate requested of the transcode, in bits per second.",
+            lambda s: s.target_bitrate,
+        ),
+        (
+            "jellyfin_stream_delivered_bitrate_bps",
+            "Recent throughput to the client while sending HLS segments,"
+            " in bits per second.",
+            lambda s: delivered.get(s.device_id.lower()),
+        ),
+    )
+    lines: list[str] = []
+    for name, help_text, get in families:
+        # Keyed by labels: Prometheus rejects a scrape with duplicate series.
+        samples: dict[str, float] = {}
+        for s in active:
+            value = get(s)
+            if value is not None:
+                labels = _labels(
+                    (("user", s.user), ("client", s.client), ("device", s.device))
+                )
+                samples[labels] = min(value, samples.get(labels, value))
+        if samples:
+            lines.append(f"# HELP {name} {help_text}")
+            lines.append(f"# TYPE {name} gauge")
+            lines.extend(f"{name}{{{k}}} {v:.6g}" for k, v in samples.items())
+    return lines
+
+
 def render(
     raw_sessions: Iterable[dict[str, Any]],
     *,
@@ -168,6 +248,8 @@ def render(
     last_success: float,
     library: dict[str, int] | None = None,
     media: dict[str, int] | None = None,
+    delivered: dict[str, float] | None = None,
+    delivery_up: bool | None = None,
 ) -> str:
     """Render exposition text.
 
@@ -179,6 +261,9 @@ def render(
     `library` and `media` are independent of `up`. When either is None
     (never fetched, or stale) its gauge is omitted rather than zeroed, since
     a zero would read as an emptied library.
+
+    `delivered` maps lowercased device IDs to bits per second. `delivery_up`
+    is None when delivery tracking is not configured.
     """
     sessions = [classify(s) for s in raw_sessions] if up else []
     playing = [s for s in sessions if s.playing]
@@ -231,6 +316,15 @@ def render(
         for folder, size in media.items():
             labels = _labels([("folder", folder)])
             lines.append(f"jellyfin_media_size_bytes{{{labels}}} {size}")
+
+    if delivery_up is not None:
+        lines.append(
+            "# HELP jellyfin_delivery_up Whether delivered bitrates are current."
+        )
+        lines.append("# TYPE jellyfin_delivery_up gauge")
+        lines.append(f"jellyfin_delivery_up {1 if delivery_up else 0}")
+
+    lines.extend(_stream_quality(active, delivered))
 
     if playing:
         lines.append(
@@ -324,15 +418,15 @@ class ExpiringCounts:
         self._stale_after = stale_after
         self._clock = clock
         self._lock = threading.Lock()
-        self._counts: dict[str, int] = {}
+        self._counts: dict[str, float] = {}
         self._last_success: float = 0.0
 
-    def update(self, counts: dict[str, int]) -> None:
+    def update(self, counts: dict[str, float]) -> None:
         with self._lock:
             self._counts = dict(counts)
             self._last_success = self._clock()
 
-    def snapshot(self) -> dict[str, int] | None:
+    def snapshot(self) -> dict[str, float] | None:
         with self._lock:
             if self._last_success <= 0:
                 return None
@@ -559,6 +653,94 @@ def refresh_media(root: str, media: ExpiringCounts) -> None:
 
 
 # --------------------------------------------------------------------------
+# Delivered bitrate
+# --------------------------------------------------------------------------
+
+# Fewer segments than this say more about TCP slow start and socket buffers
+# than about the client's connection.
+_MIN_SEGMENTS = 3
+
+
+def delivered_bitrates(lines: Iterable[str]) -> dict[str, float]:
+    """Throughput per device, from Traefik JSON access log lines.
+
+    Bits sent divided by the time spent sending them, so the idle gaps left by
+    a client whose buffer is full do not count against it. Overlapping requests
+    are merged for the same reason. Keyed by lowercased device ID, because
+    Jellyfin compares device IDs without regard to case.
+    """
+    transfers: dict[str, list[tuple[float, float, int]]] = {}
+    for line in lines:
+        try:
+            entry = json.loads(line)
+            url = urllib.parse.urlsplit(entry["RequestPath"])
+            if "/hls1/" not in url.path or entry["DownstreamStatus"] != 200:
+                continue
+            query = {
+                k.lower(): v[0] for k, v in urllib.parse.parse_qs(url.query).items()
+            }
+            device = query["deviceid"].lower()
+            start = datetime.fromisoformat(entry["StartUTC"]).timestamp()
+            end = start + entry["Duration"] / 1e9
+            size = int(entry["DownstreamContentSize"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        transfers.setdefault(device, []).append((start, end, size))
+
+    rates = {}
+    for device, items in transfers.items():
+        if len(items) < _MIN_SEGMENTS:
+            continue
+        busy = 0.0
+        busy_until = float("-inf")
+        for start, end, _ in sorted(items):
+            busy += max(0.0, end - max(start, busy_until))
+            busy_until = max(busy_until, end)
+        if busy > 0:
+            rates[device] = sum(size for _, _, size in items) * 8 / busy
+    return rates
+
+
+class LokiClient:
+    def __init__(self, base_url: str, query: str, timeout: float = 10.0):
+        self.base_url = base_url.rstrip("/")
+        self.query = query
+        self.timeout = timeout
+
+    def recent_lines(self, window: float) -> list[str]:
+        """Log lines from the last `window` seconds."""
+        params = urllib.parse.urlencode(
+            {"query": self.query, "since": f"{window:.0f}s", "limit": 5000}
+        )
+        with urllib.request.urlopen(
+            f"{self.base_url}/loki/api/v1/query_range?{params}", timeout=self.timeout
+        ) as response:
+            result = json.loads(response.read().decode("utf-8"))["data"]["result"]
+        return [line for stream in result for _, line in stream["values"]]
+
+
+def refresh_delivery(loki: LokiClient, delivery: ExpiringCounts, window: float) -> None:
+    try:
+        delivery.update(delivered_bitrates(loki.recent_lines(window)))
+    except Exception as exc:  # noqa: BLE001 - keep polling
+        log.warning("delivered bitrate query failed: %s", exc)
+
+
+def delivery_loop(
+    loki: LokiClient,
+    delivery: ExpiringCounts,
+    stop: threading.Event,
+    interval: float = 30.0,
+    window: float = 180.0,
+) -> None:
+    """Query now, then every `interval` seconds."""
+    while True:
+        refresh_delivery(loki, delivery, window)
+        if stop.wait(interval):
+            return
+
+
+# --------------------------------------------------------------------------
 # HTTP server
 # --------------------------------------------------------------------------
 
@@ -569,6 +751,7 @@ def build_metrics_server(
     state: State,
     library: ExpiringCounts | None = None,
     media: ExpiringCounts | None = None,
+    delivery: ExpiringCounts | None = None,
 ) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -577,12 +760,15 @@ def build_metrics_server(
             path = urllib.parse.urlsplit(self.path).path
             if path == "/metrics":
                 sessions, up, last_success = state.snapshot()
+                delivered = delivery.snapshot() if delivery else None
                 body = render(
                     sessions,
                     up=up,
                     last_success=last_success,
                     library=library.snapshot() if library else None,
                     media=media.snapshot() if media else None,
+                    delivered=delivered,
+                    delivery_up=delivered is not None if delivery else None,
                 ).encode()
                 self._respond(200, "text/plain; version=0.0.4; charset=utf-8", body)
             elif path == "/healthz":
@@ -712,7 +898,18 @@ def main(serve=None) -> int:
             daemon=True,
         ).start()
 
-    server = build_metrics_server(listen_host, listen_port, state, library, media)
+    loki_url = os.environ.get("LOKI_URL", "").strip()
+    delivery = None
+    if loki_url:
+        delivery = ExpiringCounts(stale_after=120.0)
+        loki = LokiClient(loki_url, os.environ["DELIVERY_LOG_QUERY"])
+        threading.Thread(
+            target=delivery_loop, args=(loki, delivery, stop), daemon=True
+        ).start()
+
+    server = build_metrics_server(
+        listen_host, listen_port, state, library, media, delivery
+    )
     log.info("serving metrics on %s:%s", listen_host, server.server_port)
     if serve is None:
 

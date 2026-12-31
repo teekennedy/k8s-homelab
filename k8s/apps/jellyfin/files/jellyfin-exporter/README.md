@@ -17,6 +17,10 @@ Prometheus exporter for Jellyfin.
 | `jellyfin_active_video_transcodes` | unpaused sessions re-encoding video |
 | `jellyfin_active_audio_transcodes` | unpaused sessions re-encoding audio |
 | `jellyfin_session_info` | per-session labels, always `1` |
+| `jellyfin_stream_transcode_speed_ratio` | ffmpeg speed as a multiple of realtime, while it runs |
+| `jellyfin_stream_target_bitrate_bps` | total bitrate requested of the transcode |
+| `jellyfin_stream_delivered_bitrate_bps` | throughput to the client over the last 3 minutes, HLS only |
+| `jellyfin_delivery_up` | whether delivered bitrates are current |
 | `jellyfin_library_items` | library size by `type` (`movie`, `series`, `episode`, …) |
 | `jellyfin_media_size_bytes` | apparent size of the media directory, by top-level `folder` |
 | `jellyfin_up` | whether the last Jellyfin query succeeded |
@@ -26,6 +30,34 @@ Prometheus exporter for Jellyfin.
 `paused`, `video_transcode`, `audio_transcode`, `hardware_acceleration` and
 `transcode_reasons`. It deliberately omits the item name: titles churn
 constantly and would make the series unbounded.
+
+The `jellyfin_stream_*` gauges cover unpaused sessions, labelled `user`,
+`client` and `device`, and are omitted when unknown.
+
+## Stream quality
+
+Two things make a transcoded stream buffer, and each has an alert:
+
+- `JellyfinTranscodeSlow`: ffmpeg is encoding slower than playback. The speed
+  is the fps in Jellyfin's `TranscodingInfo`, which it parses from ffmpeg's
+  progress output, over the source frame rate. It averages over the whole
+  transcode, and reads low if Jellyfin's transcode throttling is enabled or if
+  the client caps the frame rate below the source's.
+- `JellyfinDeliverySlow`: the client receives less than the target bitrate.
+
+Jellyfin does not track what clients receive, so the delivered bitrate comes
+from Traefik's access logs, queried from Loki every 30 seconds and matched to
+sessions by device ID. It is bits sent over time spent sending, so a client
+that has filled its buffer and is idling between segments is not penalised.
+Very small segments fit in socket buffers and read as faster than they were.
+
+Direct play has no delivered bitrate: it is usually one long request, which
+Traefik only logs once it ends. Neither do clients that bypass Traefik.
+
+`JellyfinDeliveryUnknown` fires once the Loki query has failed for 24 hours,
+since `JellyfinDeliverySlow` cannot fire without it. kured ignores it.
+
+Thresholds are under `monitoring.exporter.prometheusRule` in `values.yaml`.
 
 ## Reboot gating
 
@@ -92,7 +124,7 @@ see `JellyfinExporterDown` below.
 | --- | --- |
 | `exporter.enabled` | The exporter itself — Deployment, Service, ConfigMap, ServiceMonitor and alert rules all follow this one flag. |
 | `monitoring.exporter.serviceMonitor.enabled` | Prometheus scrapes the exporter. |
-| `monitoring.exporter.prometheusRule.enabled` | `JellyfinStreamActive` / `JellyfinStuckSession` / `JellyfinExporterDown`. Turning this off leaves node reboots ungated. |
+| `monitoring.exporter.prometheusRule.enabled` | `JellyfinStreamActive` / `JellyfinStuckSession` / `JellyfinTranscodeSlow` / `JellyfinDeliverySlow` / `JellyfinDeliveryUnknown` / `JellyfinExporterDown`. Turning this off leaves node reboots ungated. |
 
 ## Configuration
 
@@ -106,6 +138,8 @@ see `JellyfinExporterDown` below.
 | `LIBRARY_INTERVAL` | `300` | library count poll interval, seconds |
 | `MEDIA_PATH` | *(unset: disabled)* | directory to measure for `jellyfin_media_size_bytes` |
 | `MEDIA_INTERVAL` | `900` | media scan interval, seconds |
+| `LOKI_URL` | *(unset: disabled)* | Loki to read Traefik access logs from |
+| `DELIVERY_LOG_QUERY` | *(required with `LOKI_URL`)* | LogQL selecting HLS segment requests |
 | `DEVICE_ID` | `jellyfin-exporter` | shown in Jellyfin's device list |
 | `LOG_LEVEL` | `INFO` | |
 

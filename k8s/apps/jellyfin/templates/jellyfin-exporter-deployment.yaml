@@ -98,6 +98,12 @@ spec:
             - name: MEDIA_INTERVAL
               value: {{ .interval | quote }}
             {{- end }}
+            {{- with .Values.exporter.delivery }}
+            - name: LOKI_URL
+              value: {{ .lokiUrl | quote }}
+            - name: DELIVERY_LOG_QUERY
+              value: {{ .query | quote }}
+            {{- end }}
           ports:
             - name: metrics
               containerPort: {{ .Values.exporter.port }}

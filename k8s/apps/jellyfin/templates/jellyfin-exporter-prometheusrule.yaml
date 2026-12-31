@@ -46,6 +46,44 @@ spec:
             custom_link_text: "Jellyfin"
             custom_link_url: "https://jellyfin.msng.to/web/#/dashboard"
 
+        {{- with .Values.monitoring.exporter.prometheusRule }}
+        - alert: JellyfinTranscodeSlow
+          expr: jellyfin_stream_transcode_speed_ratio < {{ .minTranscodeSpeed }}
+          for: 1m
+          labels:
+            severity: warning
+            component: media
+          annotations:
+            summary: {{ "Jellyfin is transcoding too slowly for {{ $labels.user }}" | quote }}
+            description: {{ "ffmpeg is encoding at {{ $value | printf \"%.2f\" }}x realtime for {{ $labels.user }} on {{ $labels.device }} ({{ $labels.client }}). Playback will buffer below 1x." | quote }}
+            custom_link_text: "Jellyfin"
+            custom_link_url: "https://jellyfin.msng.to/web/#/dashboard"
+
+        - alert: JellyfinDeliverySlow
+          expr: jellyfin_stream_delivered_bitrate_bps / jellyfin_stream_target_bitrate_bps < {{ .minDeliveredRatio }}
+          for: 2m
+          labels:
+            severity: warning
+            component: media
+          annotations:
+            summary: {{ "Jellyfin stream to {{ $labels.user }} is short on bandwidth" | quote }}
+            description: {{ "{{ $labels.user }} on {{ $labels.device }} ({{ $labels.client }}) is receiving {{ $value | humanizePercentage }} of the bitrate their stream needs, so playback is likely buffering. If JellyfinTranscodeSlow is not also firing, suspect the network between Traefik and the client, or a quality setting too high for it." | quote }}
+            custom_link_text: "Jellyfin"
+            custom_link_url: "https://jellyfin.msng.to/web/#/dashboard"
+        {{- end }}
+
+        - alert: JellyfinDeliveryUnknown
+          # Aggregated so the 24h run follows the exporter across pod
+          # replacements.
+          expr: max(jellyfin_delivery_up) == 0
+          for: 24h
+          labels:
+            severity: warning
+            component: media
+          annotations:
+            summary: {{ "Jellyfin delivered bitrate unavailable" | quote }}
+            description: {{ "The Jellyfin exporter has been unable to read Traefik's access logs from Loki for 24 hours, so JellyfinDeliverySlow cannot fire. The exporter's log has the error." | quote }}
+
         - alert: JellyfinExporterDown
           expr: jellyfin_up == 0 or absent(jellyfin_up)
           for: 15m
