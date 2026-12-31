@@ -54,6 +54,7 @@ class Session:
     audio_transcode: bool
     hardware_acceleration: str
     transcode_reasons: str
+    session_id: str = ""
     device_id: str = ""
     # Encoding speed as a multiple of realtime, while ffmpeg is running.
     transcode_speed: float | None = None
@@ -134,6 +135,7 @@ def classify(raw: dict[str, Any]) -> Session:
             transcoding.get("HardwareAccelerationType"), default=""
         ),
         transcode_reasons=_reasons(transcoding.get("TranscodeReasons")),
+        session_id=_text(raw.get("Id"), default=""),
         device_id=_text(raw.get("DeviceId"), default=""),
         transcode_speed=transcode_speed(raw),
         target_bitrate=_positive(transcoding.get("Bitrate")),
@@ -201,11 +203,20 @@ def _labels(pairs: Iterable[tuple[str, str]]) -> str:
 
 
 def _stream_quality(
-    active: Iterable[Session], delivered: dict[str, float] | None
+    active: Iterable[Session],
+    delivered: dict[str, float] | None,
+    playback: dict[str, float] | None,
 ) -> list[str]:
     """Per-stream speed and bitrate gauges, omitting whatever is unknown."""
     delivered = delivered or {}
+    playback = playback or {}
     families = (
+        (
+            "jellyfin_stream_playback_speed_ratio",
+            "Recent playback speed, as a fraction of realtime."
+            " Below 1 means the client stalled.",
+            lambda s: playback.get(s.session_id),
+        ),
         (
             "jellyfin_stream_transcode_speed_ratio",
             "Average ffmpeg encoding speed, as a multiple of realtime.",
@@ -250,6 +261,7 @@ def render(
     media: dict[str, int] | None = None,
     delivered: dict[str, float] | None = None,
     delivery_up: bool | None = None,
+    playback: dict[str, float] | None = None,
 ) -> str:
     """Render exposition text.
 
@@ -263,7 +275,8 @@ def render(
     a zero would read as an emptied library.
 
     `delivered` maps lowercased device IDs to bits per second. `delivery_up`
-    is None when delivery tracking is not configured.
+    is None when delivery tracking is not configured. `playback` maps session
+    IDs to playback speed.
     """
     sessions = [classify(s) for s in raw_sessions] if up else []
     playing = [s for s in sessions if s.playing]
@@ -324,7 +337,7 @@ def render(
         lines.append("# TYPE jellyfin_delivery_up gauge")
         lines.append(f"jellyfin_delivery_up {1 if delivery_up else 0}")
 
-    lines.extend(_stream_quality(active, delivered))
+    lines.extend(_stream_quality(active, delivered, playback))
 
     if playing:
         lines.append(
@@ -383,6 +396,98 @@ def sessions_start_message(due_ms: int = 0, period_ms: int = 1500) -> dict[str, 
 # --------------------------------------------------------------------------
 
 
+def _timestamp(value: Any) -> float | None:
+    try:
+        return datetime.fromisoformat(value).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def last_check_in(raw: dict[str, Any]) -> tuple[float, float] | None:
+    """(time, position) the client last reported, both in seconds.
+
+    Between check-ins Jellyfin advances PositionTicks itself, by one second
+    every second whether or not the client is stalled. Each advance also sets
+    LastActivityDate, which gives the number of them to take back off.
+    """
+    checked_in = _timestamp(raw.get("LastPlaybackCheckIn"))
+    active = _timestamp(raw.get("LastActivityDate"))
+    ticks = (raw.get("PlayState") or {}).get("PositionTicks")
+    if checked_in is None or active is None or not isinstance(ticks, int):
+        return None
+    return checked_in, ticks / 1e7 - max(0, int(active - checked_in))
+
+
+@dataclass
+class _Playback:
+    item: Any
+    last: tuple[float, float] | None
+    # (check-in time, seconds elapsed, seconds played) between check-ins.
+    steps: list[tuple[float, float, float]]
+
+
+class PlaybackTracker:
+    """How fast each session's position advances, from client check-ins.
+
+    Clients stop checking in while they buffer, so a stall is only seen once
+    playback resumes, as a step that took longer than it played.
+    """
+
+    # Seconds of check-ins to average over.
+    WINDOW = 180.0
+    # Too little to tell a stall from normal startup.
+    MIN_OBSERVED = 60.0
+    # Longer than this without a check-in is a suspended client, not a stall.
+    MAX_SILENCE = 300.0
+
+    def __init__(self, clock=time.time):
+        self._clock = clock
+        self._sessions: dict[str, _Playback] = {}
+
+    def observe(self, sessions: Iterable[dict[str, Any]]) -> None:
+        seen = {}
+        for raw in sessions:
+            session_id, item = raw.get("Id"), raw.get("NowPlayingItem")
+            if not session_id or not item:
+                continue
+            playback = self._sessions.get(session_id)
+            if playback is None or playback.item != item.get("Id"):
+                playback = _Playback(item.get("Id"), None, [])
+            seen[session_id] = playback
+            if (raw.get("PlayState") or {}).get("IsPaused"):
+                playback.last = None
+                continue
+            check_in = last_check_in(raw)
+            if check_in is not None:
+                self._step(playback, check_in)
+        self._sessions = seen
+
+    def _step(self, playback: _Playback, check_in: tuple[float, float]) -> None:
+        if playback.last is None:
+            playback.last = check_in
+            return
+        elapsed = check_in[0] - playback.last[0]
+        if elapsed <= 0:
+            return
+        played = check_in[1] - playback.last[1]
+        playback.last = check_in
+        # Going backwards, or forwards faster than 2x plus some jitter, is a seek.
+        if elapsed <= self.MAX_SILENCE and 0 <= played <= 2 * elapsed + 2:
+            playback.steps.append((check_in[0], elapsed, played))
+
+    def ratios(self) -> dict[str, float]:
+        """Playback speed by session ID, capped at 1."""
+        cutoff = self._clock() - self.WINDOW
+        ratios = {}
+        for session_id, playback in self._sessions.items():
+            playback.steps = [s for s in playback.steps if s[0] >= cutoff]
+            elapsed = sum(s[1] for s in playback.steps)
+            if elapsed >= self.MIN_OBSERVED:
+                played = sum(s[2] for s in playback.steps)
+                ratios[session_id] = min(1.0, played / elapsed)
+        return ratios
+
+
 class State:
     """Last known sessions, with an expiry.
 
@@ -395,12 +500,18 @@ class State:
         self._clock = clock
         self._lock = threading.Lock()
         self._sessions: list[dict[str, Any]] = []
+        self._playback = PlaybackTracker(clock)
         self._last_success: float = 0.0
 
     def update(self, sessions: Iterable[dict[str, Any]]) -> None:
         with self._lock:
             self._sessions = list(sessions)
             self._last_success = self._clock()
+            self._playback.observe(self._sessions)
+
+    def playback_ratios(self) -> dict[str, float]:
+        with self._lock:
+            return self._playback.ratios()
 
     def snapshot(self) -> tuple[list[dict[str, Any]], bool, float]:
         with self._lock:
@@ -769,6 +880,7 @@ def build_metrics_server(
                     media=media.snapshot() if media else None,
                     delivered=delivered,
                     delivery_up=delivered is not None if delivery else None,
+                    playback=state.playback_ratios(),
                 ).encode()
                 self._respond(200, "text/plain; version=0.0.4; charset=utf-8", body)
             elif path == "/healthz":

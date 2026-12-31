@@ -17,6 +17,7 @@ Prometheus exporter for Jellyfin.
 | `jellyfin_active_video_transcodes` | unpaused sessions re-encoding video |
 | `jellyfin_active_audio_transcodes` | unpaused sessions re-encoding audio |
 | `jellyfin_session_info` | per-session labels, always `1` |
+| `jellyfin_stream_playback_speed_ratio` | playback speed over the last 3 minutes, as a fraction of realtime |
 | `jellyfin_stream_transcode_speed_ratio` | ffmpeg speed as a multiple of realtime, while it runs |
 | `jellyfin_stream_target_bitrate_bps` | total bitrate requested of the transcode |
 | `jellyfin_stream_delivered_bitrate_bps` | throughput to the client over the last 3 minutes, HLS only |
@@ -35,6 +36,13 @@ The `jellyfin_stream_*` gauges cover unpaused sessions, labelled `user`,
 `client` and `device`, and are omitted when unknown.
 
 ## Stream quality
+
+`JellyfinPlaybackStalling` fires when a client buffers, whatever the cause and
+whether or not it is transcoding. It compares how far the playback position
+moved between the client's check-ins with how long that took. Pauses and seeks
+are excluded. Clients stop checking in while they buffer, so a stall shows up
+when playback resumes, and one that never resumes does not show up at all.
+Playing slower than 1x on purpose reads as stalling, and faster hides it.
 
 Two things make a transcoded stream buffer, and each has an alert:
 
@@ -124,7 +132,7 @@ see `JellyfinExporterDown` below.
 | --- | --- |
 | `exporter.enabled` | The exporter itself — Deployment, Service, ConfigMap, ServiceMonitor and alert rules all follow this one flag. |
 | `monitoring.exporter.serviceMonitor.enabled` | Prometheus scrapes the exporter. |
-| `monitoring.exporter.prometheusRule.enabled` | `JellyfinStreamActive` / `JellyfinStuckSession` / `JellyfinTranscodeSlow` / `JellyfinDeliverySlow` / `JellyfinDeliveryUnknown` / `JellyfinExporterDown`. Turning this off leaves node reboots ungated. |
+| `monitoring.exporter.prometheusRule.enabled` | `JellyfinStreamActive` / `JellyfinStuckSession` / `JellyfinPlaybackStalling` / `JellyfinTranscodeSlow` / `JellyfinDeliverySlow` / `JellyfinDeliveryUnknown` / `JellyfinExporterDown`. Turning this off leaves node reboots ungated. |
 
 ## Configuration
 

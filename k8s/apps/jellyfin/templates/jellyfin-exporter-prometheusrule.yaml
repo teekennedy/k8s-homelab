@@ -47,6 +47,18 @@ spec:
             custom_link_url: "https://jellyfin.msng.to/web/#/dashboard"
 
         {{- with .Values.monitoring.exporter.prometheusRule }}
+        - alert: JellyfinPlaybackStalling
+          expr: jellyfin_stream_playback_speed_ratio < {{ .minPlaybackSpeed }}
+          for: 1m
+          labels:
+            severity: warning
+            component: media
+          annotations:
+            summary: {{ "Jellyfin playback is buffering for {{ $labels.user }}" | quote }}
+            description: {{ "Playback for {{ $labels.user }} on {{ $labels.device }} ({{ $labels.client }}) advanced at {{ $value | humanizePercentage }} of realtime over the last 3 minutes. JellyfinTranscodeSlow or JellyfinDeliverySlow firing alongside points at the cause." | quote }}
+            custom_link_text: "Jellyfin"
+            custom_link_url: "https://jellyfin.msng.to/web/#/dashboard"
+
         - alert: JellyfinTranscodeSlow
           expr: jellyfin_stream_transcode_speed_ratio < {{ .minTranscodeSpeed }}
           for: 1m

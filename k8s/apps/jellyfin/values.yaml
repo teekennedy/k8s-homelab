@@ -45,6 +45,9 @@ monitoring:
       # Alert when a client receives less than this fraction of the bitrate its
       # stream needs.
       minDeliveredRatio: 1
+      # Alert when playback advances slower than this fraction of realtime,
+      # averaged over 3 minutes. 0.8 is 36 seconds of buffering.
+      minPlaybackSpeed: 0.8
   qbittorrent:
     serviceMonitor:
       enabled: true
