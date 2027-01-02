@@ -7,7 +7,7 @@ renovate:
   image:
     registry: ghcr.io
     repository: renovatebot/renovate
-    tag: 45.61.1@sha256:b9f0b3aee4b8e1202fd71071ebd7b6157ec515eb9b1799a7ce1f0d4ae67fdd72
+    tag: 45.61.2@sha256:84115b8d7dd960d39105d958f1f765e0cd55fb9fd235a37f683e1021ea89075f
   cronjob:
     # Hourly, at a static random offset (22m). A run takes a few minutes; a
     # ticked Dependency Dashboard box or a new release waits at most an hour.
