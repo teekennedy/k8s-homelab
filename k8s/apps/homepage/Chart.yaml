@@ -2,9 +2,9 @@ apiVersion: v2
 name: homepage
 description: Homepage dashboard
 type: application
-version: 0.3.18
+version: 0.3.19
 appVersion: "v2.0.0"
 dependencies:
   - name: homepage
-    version: 5.13.0
+    version: 5.13.1
     repository: oci://ghcr.io/m0nsterrr/helm-charts
